@@ -3,689 +3,1593 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>星海抽卡 · Gacha</title>
+<title>星海卡牌屋 · 3D</title>
 
-<!-- ===== PWA ===== -->
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon.svg">
 <meta name="theme-color" content="#070912">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="星海抽卡">
+<meta name="apple-mobile-web-app-title" content="星海卡牌屋">
 <meta name="mobile-web-app-capable" content="yes">
 
 <style>
-  :root{
-    --gold:#ffd166;
-    --purple:#c084fc;
-    --blue:#60a5fa;
-    --panel:rgba(255,255,255,.05);
-  }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-
-  body{
-    margin:0; min-height:100vh;
-    padding: calc(18px + env(safe-area-inset-top))
-             calc(16px + env(safe-area-inset-right))
-             calc(40px + env(safe-area-inset-bottom))
-             calc(16px + env(safe-area-inset-left));
-    display:flex; justify-content:center;
+  html,body{
+    margin:0; width:100%; height:100%; overflow:hidden;
+    background:#05070e; color:#e8ecff;
     font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-    color:#e8ecff;
+    user-select:none;
+  }
+  #game{ position:fixed; inset:0; }
+  canvas{ display:block; touch-action:none; }
+
+  /* ===== HUD ===== */
+  #hud{ position:fixed; inset:0; z-index:10; pointer-events:none; display:none; }
+  .hud-top{
+    position:absolute; top:calc(10px + env(safe-area-inset-top));
+    left:10px; right:10px; display:flex; flex-wrap:wrap; gap:8px;
+  }
+  .hud-chip{
+    background:rgba(10,14,30,.78); border:1px solid rgba(255,255,255,.15);
+    color:#dfe6ff; padding:8px 12px; border-radius:999px; font-size:12px;
+    backdrop-filter:blur(6px); white-space:nowrap;
+  }
+  .hud-chip b{ color:#ffd166; }
+
+  #phoneBtn{
+    position:absolute; right:18px; bottom:calc(24px + env(safe-area-inset-bottom));
+    width:62px; height:62px; border-radius:50%;
+    border:1px solid rgba(255,209,102,.65);
+    background:rgba(20,26,52,.92); color:#ffd166;
+    font-size:26px; cursor:pointer; pointer-events:auto;
+    box-shadow:0 10px 26px rgba(0,0,0,.55), 0 0 18px rgba(255,209,102,.18);
+  }
+  #phoneBtn:active{ transform:scale(.94); }
+
+  #joystick{
+    position:absolute; left:20px; bottom:calc(24px + env(safe-area-inset-bottom));
+    width:120px; height:120px; border-radius:50%;
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.18);
+    display:flex; align-items:center; justify-content:center;
+    pointer-events:auto; touch-action:none;
+    backdrop-filter:blur(4px);
+  }
+  #joyKnob{
+    width:52px; height:52px; border-radius:50%;
+    background:rgba(255,209,102,.35);
+    border:1px solid rgba(255,209,102,.75);
+    box-shadow:0 0 16px rgba(255,209,102,.35);
+    pointer-events:none;
+  }
+
+  #interactWrap{
+    position:absolute; left:50%; transform:translateX(-50%);
+    bottom:calc(108px + env(safe-area-inset-bottom));
+    display:none; flex-direction:column; align-items:center; gap:6px;
+    pointer-events:auto;
+  }
+  #interactWrap.show{ display:flex; }
+  #interactBtn{
+    padding:12px 22px; border-radius:14px;
+    border:1px solid #ffe3a0;
+    background:linear-gradient(180deg,#ffd977,#e0a13a);
+    color:#2b1c00; font-weight:800; font-family:inherit; font-size:15px;
+    box-shadow:0 6px 22px rgba(255,200,90,.35);
+  }
+  #interactBtn:active{ transform:scale(.96); }
+  #interactHint{
+    font-size:11px; color:#e8ecff; padding:4px 10px; border-radius:999px;
+    background:rgba(0,0,0,.55);
+  }
+
+  /* ===== 开始界面 ===== */
+  .start-overlay{
+    position:fixed; inset:0; z-index:200; padding:20px;
+    display:flex; align-items:center; justify-content:center;
     background:
-      radial-gradient(900px 500px at 50% -10%, #2a2f5e 0%, transparent 60%),
-      radial-gradient(700px 400px at 90% 100%, #2a1a4a 0%, transparent 60%),
-      #070912;
-    background-attachment:fixed;
+      radial-gradient(700px 400px at 50% 10%, rgba(70,90,180,.45), transparent 65%),
+      radial-gradient(600px 400px at 80% 90%, rgba(140,70,180,.35), transparent 65%),
+      rgba(5,7,14,.92);
+    backdrop-filter:blur(6px);
   }
-  .app{ width:100%; max-width:720px; }
-
-  /* ---------- 顶栏 ---------- */
-  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
-  .logo{ font-weight:800; letter-spacing:2px; font-size:17px; color:var(--gold); white-space:nowrap; }
-  .stats{ display:flex; gap:8px; }
-  .pill{
-    display:flex; align-items:center; gap:6px;
-    padding:7px 14px; border-radius:999px; font-size:13px;
-    background:var(--panel); border:1px solid rgba(255,255,255,.1);
-    white-space:nowrap;
+  .start-overlay.hide{ display:none; }
+  .start-card{
+    width:min(92vw,460px); padding:28px 22px 24px; border-radius:24px;
+    background:linear-gradient(165deg,#171d3a,#0a0e1d);
+    border:1px solid rgba(255,209,102,.4);
+    box-shadow:0 24px 70px rgba(0,0,0,.7), inset 0 0 40px rgba(255,209,102,.05);
+    text-align:center;
   }
-  .pill b{ color:var(--gold); }
-
-  /* ---------- Tab ---------- */
-  .tabs{
-    display:flex; gap:8px; margin-bottom:16px; padding:5px;
-    background:rgba(255,255,255,.04); border-radius:12px;
-  }
-  .tab{
-    flex:1; padding:10px; border-radius:9px; border:0; cursor:pointer;
-    background:transparent; color:#9aa3c7; font-size:14px; font-weight:600;
-    font-family:inherit; transition:.2s;
-  }
-  .tab.active{
-    background:linear-gradient(180deg,#2b3466,#1a2044); color:#fff;
-    box-shadow:0 2px 10px rgba(0,0,0,.3);
-  }
-
-  .view{ display:none; }
-  .view.active{ display:block; animation:fade .3s ease; }
-  @keyframes fade{ from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
-
-  /* ---------- 卡池横幅 ---------- */
-  .banner{
-    position:relative; overflow:hidden; text-align:center;
-    padding:30px 20px 26px; border-radius:20px;
-    border:1px solid rgba(255,255,255,.09);
-    background:
-      radial-gradient(400px 200px at 78% 12%, rgba(140,110,255,.45), transparent 65%),
-      radial-gradient(350px 200px at 18% 88%, rgba(80,170,255,.35), transparent 65%),
-      linear-gradient(160deg,#161a36,#0b0f20);
-  }
-  .banner-title{
-    font-size:22px; font-weight:800; letter-spacing:1px;
+  .start-card h1{
+    margin:0 0 8px; font-size:24px; letter-spacing:1px;
     background:linear-gradient(90deg,#ffd166,#ff9ad5,#8ecaff);
     -webkit-background-clip:text; background-clip:text; color:transparent;
   }
-  .banner-sub{ margin-top:8px; font-size:12px; color:#9aa3c7; letter-spacing:.5px; }
-  .banner-cards{ display:flex; justify-content:center; gap:14px; margin-top:22px; }
-  .preview{
-    width:64px; height:84px; border-radius:12px; display:grid; place-items:center;
-    font-size:30px;
-    background:linear-gradient(160deg,#2e2550,#141a30);
-    border:1px solid rgba(255,209,102,.55);
-    box-shadow:0 0 22px rgba(255,209,102,.28), inset 0 0 20px rgba(255,209,102,.08);
-    animation:float 3.2s ease-in-out infinite;
+  .start-card p{ margin:0 0 20px; font-size:12px; color:#9aa3c7; line-height:1.7; }
+  .start-card label{ display:block; text-align:left; font-size:12px; color:#9aa3c7; margin-bottom:7px; }
+  .start-card input{
+    width:100%; padding:13px 14px; border-radius:12px;
+    border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.05); color:#fff;
+    font-size:16px; font-family:inherit; outline:none;
   }
-  .preview:nth-child(2){ animation-delay:.5s; }
-  .preview:nth-child(3){ animation-delay:1s; }
-  @keyframes float{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)} }
-
-  /* ---------- 抽卡按钮 ---------- */
-  .actions{ display:flex; gap:12px; margin-top:18px; }
-  .btn{
-    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
-    padding:15px 10px; border-radius:16px; cursor:pointer;
-    font-size:16px; font-weight:800; font-family:inherit;
-    color:#dfe6ff; background:linear-gradient(180deg,#232b52,#141930);
-    border:1px solid rgba(255,255,255,.13);
-    transition:transform .15s, box-shadow .2s, border-color .2s;
-  }
-  .btn small{ font-size:12px; font-weight:600; opacity:.65; }
-  .btn:hover:not(:disabled){ transform:translateY(-2px); border-color:var(--gold); box-shadow:0 8px 24px rgba(0,0,0,.4); }
-  .btn:active:not(:disabled){ transform:scale(.97); }
-  .btn.primary{
+  .start-card input:focus{ border-color:#ffd166; }
+  #startBtn{
+    width:100%; margin-top:14px; padding:15px; border-radius:14px;
+    border:1px solid #ffe3a0;
     background:linear-gradient(180deg,#ffd977,#e0a13a);
-    color:#2b1c00; border-color:#ffe3a0;
-    box-shadow:0 6px 22px rgba(255,200,90,.28);
+    color:#2b1c00; font-weight:800; font-size:17px; font-family:inherit;
+    cursor:pointer; box-shadow:0 8px 24px rgba(255,200,90,.28);
   }
-  .btn:disabled{ opacity:.38; cursor:not-allowed; box-shadow:none; }
+  #startBtn:active{ transform:scale(.98); }
+  .start-tips{ margin-top:16px; font-size:11px; color:#7d86ab; line-height:1.8; }
 
-  .tip{ margin-top:14px; text-align:center; font-size:12px; color:#8b93b8; }
-  .tip b{ color:var(--gold); }
+  /* ===== 手机 ===== */
+  .phone-overlay{
+    position:fixed; inset:0; z-index:150; display:none;
+    align-items:center; justify-content:center; padding:12px;
+    background:rgba(2,4,10,.78);
+    backdrop-filter:blur(7px);
+    -webkit-backdrop-filter:blur(7px);
+  }
+  .phone-overlay.show{ display:flex; }
+  .phone{
+    width:min(94vw,390px); height:min(88vh,720px);
+    padding:10px; border-radius:44px;
+    background:#05070f;
+    border:1px solid #2a3150;
+    box-shadow:0 24px 70px rgba(0,0,0,.85), inset 0 0 0 5px #121729;
+  }
+  .phone-screen{
+    width:100%; height:100%; border-radius:34px; overflow:hidden;
+    background:linear-gradient(180deg,#0e1428,#080c19);
+    border:1px solid rgba(255,255,255,.06);
+    display:flex; flex-direction:column;
+  }
+  .phone-status{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 18px 8px; font-size:12px; color:#9aa3c7;
+  }
+  .phone-status b{ color:#ffd166; }
+  .phone-status .close{
+    background:none; border:0; color:#9aa3c7; font-size:16px;
+    cursor:pointer; padding:4px 8px;
+  }
+  #phoneContent{
+    flex:1; overflow-y:auto; padding:10px 14px 20px;
+    -webkit-overflow-scrolling:touch;
+  }
 
-  /* ---------- 安装按钮 ---------- */
-  .install-btn{
-    display:none; width:100%; margin-top:12px; padding:13px;
-    border-radius:14px; border:1px dashed rgba(255,209,102,.5);
-    background:rgba(255,209,102,.08); color:#ffd166;
-    font-family:inherit; font-size:14px; font-weight:700; cursor:pointer;
-    transition:.2s;
+  .phone-home-title{
+    text-align:center; font-size:18px; font-weight:800; color:#ffd166;
+    letter-spacing:1px; margin:4px 0 16px;
   }
-  .install-btn:hover{ background:rgba(255,209,102,.15); }
-  body.can-install .install-btn{ display:block; }
-
-  /* ---------- 抽卡结果层 ---------- */
-  .overlay{
-    position:fixed; inset:0; z-index:60; display:none;
-    align-items:center; justify-content:center; padding:20px;
-    background:rgba(4,6,14,.93);
-    backdrop-filter:blur(8px);
-    -webkit-backdrop-filter:blur(8px);
-  }
-  .overlay.show{ display:flex; }
-
-  .result-grid{
-    width:100%; max-width:720px;
-    display:grid; grid-template-columns:repeat(5,1fr); gap:10px;
-  }
-  .result-grid.single{ grid-template-columns:1fr; max-width:200px; }
-
-  .card{
-    position:relative; overflow:hidden;
-    aspect-ratio:3/4; border-radius:14px;
-    display:grid; place-items:center;
-    background:linear-gradient(165deg,#232b54,#0d1224);
-    border:1.5px solid rgba(255,255,255,.13);
-    opacity:0; transform:translateY(26px) scale(.85) rotateY(70deg);
-    transition:opacity .38s ease, transform .55s cubic-bezier(.2,.9,.3,1.25);
-    will-change:transform,opacity;
-  }
-  .card.show{ opacity:1; transform:none; }
-  .card-inner{
-    position:relative; z-index:2;
-    display:flex; flex-direction:column; align-items:center; gap:4px;
-  }
-  .card .emoji{
-    font-size:clamp(1.5rem,5.5vw,2.6rem); line-height:1;
-    filter:drop-shadow(0 0 12px var(--c,#fff));
-  }
-  .card .name{ font-size:clamp(.55rem,1.6vw,.8rem); color:#c8d0f0; text-align:center; padding:0 4px; }
-  .card .stars{ font-size:clamp(.5rem,1.5vw,.7rem); letter-spacing:1px; }
-
-  .card.r5{
-    border-color:#ffd166;
-    box-shadow:0 0 26px rgba(255,209,102,.65), inset 0 0 36px rgba(255,209,102,.14);
-  }
-  .card.r5 .stars{ color:#ffd166; }
-  .card.r5::before{
-    content:''; position:absolute; inset:-60%;
-    background:conic-gradient(from 0deg,
-      transparent 0deg, rgba(255,209,102,.55) 40deg, transparent 90deg,
-      transparent 180deg, rgba(255,209,102,.35) 230deg, transparent 300deg);
-    animation:spin 4s linear infinite;
-  }
-  @keyframes spin{ to{ transform:rotate(360deg) } }
-
-  .card.r4{
-    border-color:#c084fc;
-    box-shadow:0 0 16px rgba(192,132,252,.42), inset 0 0 26px rgba(192,132,252,.1);
-  }
-  .card.r4 .stars{ color:#c084fc; }
-
-  .card.r3{
-    border-color:#5b8fd8;
-    box-shadow:inset 0 0 20px rgba(96,165,250,.08);
-  }
-  .card.r3 .stars{ color:#60a5fa; }
-
-  .result-grid.single .card .emoji{ font-size:3.6rem; }
-  .result-grid.single .card .name{ font-size:.95rem; }
-  .result-grid.single .card .stars{ font-size:.85rem; }
-
-  .hint{
-    position:absolute; left:0; right:0; bottom:22px;
-    text-align:center; font-size:13px; color:#7d86ab;
-    animation:blink 1.6s ease-in-out infinite;
-  }
-  @keyframes blink{ 0%,100%{opacity:.45} 50%{opacity:1} }
-
-  /* ---------- 图鉴 / 卖卡 ---------- */
-  .dex-head{
-    display:flex; justify-content:space-between; align-items:center; gap:10px;
-    margin-bottom:10px; font-size:13px; color:#9aa3c7;
-  }
-  .dex-head b{ color:var(--gold); }
-  .dex-head-actions{ display:flex; align-items:center; gap:12px; }
-  .link{
-    background:none; border:0; color:#7d86ab; font-size:12px;
-    cursor:pointer; text-decoration:underline; font-family:inherit; padding:0;
-  }
-  .link:hover{ color:#ff8a8a; }
-  .link.gold-link{ color:#ffd166; text-decoration:none; font-weight:700; }
-  .link.gold-link:hover{ color:#ffe3a0; }
-
-  .dex-price-tip{
-    margin-bottom:12px; padding:9px 12px; border-radius:10px;
-    font-size:12px; color:#9aa3c7; text-align:center;
-    background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07);
-  }
-  .dex-price-tip b{ color:#ffd166; }
-
-  .dex-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:10px; }
-  .dex-item{
-    padding:12px 8px 10px; border-radius:14px; text-align:center;
-    display:flex; flex-direction:column; align-items:center;
-    background:linear-gradient(165deg,#1b2242,#0e1326);
-    border:1px solid rgba(255,255,255,.09);
-    transition:.2s;
-  }
-  .dex-item:hover{ transform:translateY(-2px); }
-  .dex-item.locked{ opacity:.34; }
-  .dex-emoji{ font-size:26px; line-height:1.2; }
-  .dex-item.locked .dex-emoji{ filter:grayscale(1); }
-  .dex-name{ font-size:11px; color:#c8d0f0; margin-top:4px; }
-  .dex-stars{ font-size:10px; margin-top:3px; color:#8b93b8; }
-  .dex-item.r5{ border-color:rgba(255,209,102,.5); }
-  .dex-item.r5 .dex-stars{ color:#ffd166; }
-  .dex-item.r4{ border-color:rgba(192,132,252,.4); }
-  .dex-item.r4 .dex-stars{ color:#c084fc; }
-  .dex-item.r3 .dex-stars{ color:#60a5fa; }
-
-  .dex-sell{
-    margin-top:8px; width:100%; padding:5px 0; border-radius:8px;
-    border:1px solid rgba(255,209,102,.4);
-    background:rgba(255,209,102,.1); color:#ffd166;
-    font-size:10px; font-weight:700; font-family:inherit; cursor:pointer;
+  .app-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .app-btn{
+    display:flex; flex-direction:column; align-items:center; gap:5px;
+    padding:18px 10px; border-radius:18px;
+    background:linear-gradient(165deg,#1b2342,#11172e);
+    border:1px solid rgba(255,255,255,.1);
+    color:#e8ecff; font-family:inherit; cursor:pointer;
     transition:.15s;
   }
-  .dex-sell:hover{ background:rgba(255,209,102,.22); border-color:#ffd166; }
-  .dex-sell:active{ transform:scale(.96); }
-
-  /* ---------- Toast ---------- */
-  .toast{
-    position:fixed; left:50%; bottom:44px; transform:translateX(-50%);
-    padding:11px 22px; border-radius:999px; font-size:13px; z-index:120;
-    background:rgba(22,28,52,.96); border:1px solid rgba(255,255,255,.16);
-    box-shadow:0 8px 28px rgba(0,0,0,.5);
-    animation:toastIn .25s ease;
+  .app-btn:active{ transform:scale(.96); }
+  .app-btn span{ font-size:30px; line-height:1; }
+  .app-btn b{ font-size:14px; }
+  .app-btn small{ font-size:11px; color:#8b93b8; }
+  .phone-note{
+    margin-top:14px; text-align:center; font-size:12px; color:#8b93b8;
   }
-  @keyframes toastIn{ from{opacity:0; transform:translate(-50%,10px)} to{opacity:1; transform:translate(-50%,0)} }
+
+  .phone-header{
+    display:flex; align-items:center; gap:8px; margin-bottom:12px;
+  }
+  .back-btn{
+    width:34px; height:34px; border-radius:10px;
+    border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.05);
+    color:#dfe6ff; font-size:18px; cursor:pointer;
+  }
+  .back-btn:active{ transform:scale(.94); }
+  .phone-title{
+    flex:1; text-align:center; font-size:16px; font-weight:800; color:#ffd166;
+  }
+  .phone-spacer{ width:34px; }
+
+  .pack-item{
+    display:flex; align-items:center; gap:10px;
+    padding:12px; margin-bottom:10px; border-radius:16px;
+    background:linear-gradient(165deg,#1a2241,#10162c);
+    border:1px solid rgba(255,255,255,.09);
+  }
+  .pack-emoji{ font-size:28px; width:38px; text-align:center; }
+  .pack-info{ flex:1; min-width:0; }
+  .pack-name{ font-size:14px; font-weight:700; }
+  .pack-desc{ font-size:11px; color:#8b93b8; margin-top:3px; line-height:1.5; }
+  .pack-meta{ font-size:12px; color:#ffd166; margin-top:4px; }
+  .buy-btn{
+    padding:8px 12px; border-radius:10px; border:1px solid rgba(255,209,102,.55);
+    background:rgba(255,209,102,.12); color:#ffd166;
+    font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;
+    white-space:nowrap;
+  }
+  .buy-btn:active{ transform:scale(.95); }
+
+  .phone-section-title{
+    font-size:13px; font-weight:700; color:#dfe6ff; margin:12px 0 8px;
+  }
+  .result-grid-phone{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:8px 0 14px;
+  }
+  .mini-card{
+    aspect-ratio:3/4; border-radius:11px; padding:4px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:2px; background:linear-gradient(165deg,#1c2448,#0e1326);
+    border:1.5px solid rgba(255,255,255,.14);
+  }
+  .mini-card.r5{ border-color:#ffd166; box-shadow:0 0 12px rgba(255,209,102,.35); }
+  .mini-card.r4{ border-color:#c084fc; box-shadow:0 0 10px rgba(192,132,252,.25); }
+  .mini-card.r3{ border-color:#5b8fd8; }
+  .mc-stars{ font-size:8px; color:#ffd166; letter-spacing:.5px; }
+  .mini-card.r4 .mc-stars{ color:#c084fc; }
+  .mini-card.r3 .mc-stars{ color:#60a5fa; }
+  .mc-emoji{ font-size:23px; line-height:1.1; }
+  .mc-name{ font-size:9px; color:#c8d0f0; text-align:center; }
+
+  .dex-row{
+    display:flex; align-items:center; gap:10px;
+    padding:10px; margin-bottom:8px; border-radius:13px;
+    background:linear-gradient(165deg,#1a2140,#10152a);
+    border:1px solid rgba(255,255,255,.08);
+  }
+  .dr-emoji{ font-size:26px; width:34px; text-align:center; }
+  .dr-info{ flex:1; min-width:0; }
+  .dr-name{ font-size:13px; font-weight:700; }
+  .dr-sub{ font-size:11px; color:#8b93b8; margin-top:3px; }
+  .sell-btn{
+    padding:7px 10px; border-radius:9px;
+    border:1px solid rgba(255,209,102,.5);
+    background:rgba(255,209,102,.1); color:#ffd166;
+    font-family:inherit; font-size:11px; font-weight:800; cursor:pointer;
+    white-space:nowrap;
+  }
+  .sell-btn:active{ transform:scale(.95); }
+
+  .shop-field{
+    padding:12px; border-radius:15px; margin-bottom:12px;
+    background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08);
+  }
+  .shop-field label{ display:block; font-size:11px; color:#8b93b8; margin-bottom:7px; }
+  .field-row{ display:flex; gap:8px; }
+  .field-row input{
+    flex:1; min-width:0; padding:10px; border-radius:10px;
+    border:1px solid rgba(255,255,255,.14);
+    background:rgba(0,0,0,.25); color:#fff; font-size:14px; font-family:inherit;
+    outline:none;
+  }
+  .field-row input:focus{ border-color:#ffd166; }
+  .save-btn{
+    padding:0 14px; border-radius:10px; border:1px solid rgba(255,209,102,.55);
+    background:rgba(255,209,102,.12); color:#ffd166;
+    font-family:inherit; font-size:12px; font-weight:800; cursor:pointer;
+  }
+  .shelf-status{
+    font-size:12px; color:#9aa3c7; margin:0 0 10px; text-align:center;
+  }
+  .shelf-status b{ color:#ffd166; }
+  .danger-btn{
+    width:100%; margin-top:14px; padding:12px; border-radius:12px;
+    border:1px solid rgba(255,120,120,.4);
+    background:rgba(255,80,80,.08); color:#ff9b9b;
+    font-family:inherit; font-size:12px; font-weight:700; cursor:pointer;
+  }
+
+  /* ===== Toast ===== */
+  .toast{
+    position:fixed; left:50%; top:18%; transform:translateX(-50%);
+    z-index:400; padding:10px 18px; border-radius:999px;
+    background:rgba(12,16,32,.96);
+    border:1px solid rgba(255,209,102,.45);
+    color:#ffe8a8; font-size:13px; pointer-events:none;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);
+    animation:toastIn .2s ease;
+  }
+  @keyframes toastIn{ from{opacity:0; transform:translate(-50%,-8px)} to{opacity:1; transform:translate(-50%,0)} }
 
   @media (max-width:520px){
-    .result-grid{ gap:6px; }
-    .logo{ font-size:15px; }
-    .pill{ padding:6px 11px; font-size:12px; }
-    .banner{ padding:24px 16px; }
-    .banner-title{ font-size:19px; }
-    .preview{ width:54px; height:70px; font-size:25px; }
+    .start-card h1{ font-size:21px; }
+    .phone{ height:min(90vh,740px); }
+    #phoneBtn{ width:56px; height:56px; font-size:23px; }
+    #joystick{ width:106px; height:106px; }
+    #joyKnob{ width:46px; height:46px; }
   }
 </style>
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <div class="logo">✦ 星海抽卡</div>
-      <div class="stats">
-        <div class="pill"><span>✨</span><b id="gems">1600</b></div>
-        <div class="pill">5★保底 <b id="pity">90</b></div>
-      </div>
-    </header>
+  <div id="game"></div>
 
-    <nav class="tabs">
-      <button class="tab active" data-tab="view-gacha">抽卡</button>
-      <button class="tab" data-tab="view-dex">图鉴 <span id="dexCount">0/12</span></button>
-    </nav>
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-chip">🏪 <span id="hudShopName">星海卡牌屋</span></div>
+      <div class="hud-chip">💰 <b id="hudCoins">5000</b></div>
+      <div class="hud-chip">待收银 <b id="hudPending">0</b></div>
+    </div>
 
-    <section id="view-gacha" class="view active">
-      <div class="banner">
-        <div class="banner-title">限定卡池 · 星海之约</div>
-        <div class="banner-sub">5★ 0.6% ｜ 90 抽必出 5★ ｜ 10 抽必出 4★</div>
-        <div class="banner-cards">
-          <div class="preview">🌌</div>
-          <div class="preview">🌹</div>
-          <div class="preview">🐉</div>
-        </div>
-      </div>
+    <div id="interactWrap">
+      <button id="interactBtn">💵 收银</button>
+      <div id="interactHint">靠近收银台</div>
+    </div>
 
-      <div class="actions">
-        <button class="btn" id="btn1">单抽<small>160 ✨</small></button>
-        <button class="btn primary" id="btn10">十连<small>1600 ✨</small></button>
-      </div>
-
-      <div class="tip">星尘每 30 秒恢复 160，上限 3200 ｜ 已抽 <b id="totalPulls">0</b> 次</div>
-
-      <button id="installBtn" class="install-btn">📲 安装到桌面</button>
-    </section>
-
-    <section id="view-dex" class="view">
-      <div class="dex-head">
-        <span>已收集 <b id="dexProgress">0/12</b></span>
-        <div class="dex-head-actions">
-          <button class="link gold-link" id="btnSellDup">卖重复卡</button>
-          <button class="link" id="btnReset">清空存档</button>
-        </div>
-      </div>
-
-      <div class="dex-price-tip">
-        出售价格：3★ <b>40✨</b> ｜ 4★ <b>160✨</b> ｜ 5★ <b>800✨</b>
-      </div>
-
-      <div class="dex-grid" id="dexGrid"></div>
-    </section>
+    <div id="joystick"><div id="joyKnob"></div></div>
+    <button id="phoneBtn">📱</button>
   </div>
 
-  <div class="overlay" id="overlay"></div>
+  <div class="start-overlay" id="startOverlay">
+    <div class="start-card">
+      <h1>星海卡牌屋 · 3D</h1>
+      <p>第一人称 · 开放村庄 · 经营你的卡牌小店</p>
 
-<script>
-(function () {
-  'use strict';
+      <label for="startShopName">给你的店取个名字</label>
+      <input id="startShopName" maxlength="12" placeholder="星海卡牌屋" />
 
-  /* ================= 配置 ================= */
-  const SAVE_KEY   = 'starsea-gacha-v1';
-  const COST       = 160;        // 单抽消耗
-  const MAX_REGEN  = 3200;       // 自然恢复上限
-  const REGEN_MS   = 30000;      // 恢复间隔(ms)
-  const PITY5_MAX  = 90;         // 5★ 硬保底
-  const PITY4_MAX  = 10;         // 4★ 硬保底
-  const RATE5      = 0.6;        // 5★ 基础概率 %
-  const RATE4      = 5.1;        // 4★ 基础概率 %
+      <button id="startBtn">进入村庄</button>
 
-  const SELL_PRICE = { 3: 40, 4: 160, 5: 800 };
+      <div class="start-tips">
+        WASD / 左下摇杆移动 · 拖动屏幕看 · 右下手机打开商店<br>
+        店铺右侧柜台可以收银 · 手机里买卡包和货架
+      </div>
+    </div>
+  </div>
 
-  const CARDS = [
-    { id:'s1', name:'星海之主', emoji:'🌌', rarity:5, color:'#7dd3fc' },
-    { id:'s2', name:'极夜蔷薇', emoji:'🌹', rarity:5, color:'#f472b6' },
-    { id:'s3', name:'熔金巨龙', emoji:'🐉', rarity:5, color:'#fb923c' },
-    { id:'a1', name:'月影剑士', emoji:'🗡️', rarity:4, color:'#c084fc' },
-    { id:'a2', name:'霜语法师', emoji:'❄️', rarity:4, color:'#93c5fd' },
-    { id:'a3', name:'雷光游侠', emoji:'⚡', rarity:4, color:'#fde047' },
-    { id:'a4', name:'森之守护', emoji:'🌿', rarity:4, color:'#86efac' },
-    { id:'b1', name:'见习战士', emoji:'⚔️', rarity:3, color:'#94a3b8' },
-    { id:'b2', name:'村庄弓手', emoji:'🏹', rarity:3, color:'#94a3b8' },
-    { id:'b3', name:'流浪商人', emoji:'🎒', rarity:3, color:'#94a3b8' },
-    { id:'b4', name:'草药学徒', emoji:'🌱', rarity:3, color:'#94a3b8' },
-    { id:'b5', name:'铁匠助手', emoji:'🔨', rarity:3, color:'#94a3b8' }
-  ];
+  <div class="phone-overlay" id="phoneOverlay">
+    <div class="phone">
+      <div class="phone-screen">
+        <div class="phone-status">
+          <span>20:38</span>
+          <span>✨ <b id="phoneCoins">5000</b></span>
+          <button class="close" id="phoneClose">✕</button>
+        </div>
+        <div id="phoneContent"></div>
+      </div>
+    </div>
+  </div>
 
-  /* ================= 状态 ================= */
-  const state = {
-    gems: 1600,
-    pity5: 0,
-    pity4: 0,
-    total: 0,
-    owned: {},
-    lastRegen: Date.now()
-  };
-  let busy = false;
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-  const els = {
-    gems:        document.getElementById('gems'),
-    pity:        document.getElementById('pity'),
-    totalPulls:  document.getElementById('totalPulls'),
-    btn1:        document.getElementById('btn1'),
-    btn10:       document.getElementById('btn10'),
-    overlay:     document.getElementById('overlay'),
-    dexGrid:     document.getElementById('dexGrid'),
-    dexProgress: document.getElementById('dexProgress'),
-    dexCount:    document.getElementById('dexCount'),
-    btnSellDup:  document.getElementById('btnSellDup')
-  };
+/* ================= 数据配置 ================= */
+const SAVE_KEY = 'starsea-3d-v1';
 
-  /* ================= 存档 ================= */
-  function load() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) {
-        const d = JSON.parse(raw);
-        if (typeof d.gems === 'number')      state.gems      = Math.max(0, Math.floor(d.gems));
-        if (typeof d.pity5 === 'number')     state.pity5     = d.pity5;
-        if (typeof d.pity4 === 'number')     state.pity4     = d.pity4;
-        if (typeof d.total === 'number')     state.total     = d.total;
-        if (d.owned && typeof d.owned === 'object') state.owned = d.owned;
-        if (typeof d.lastRegen === 'number') state.lastRegen = d.lastRegen;
-      }
-    } catch (e) { console.warn('读取存档失败', e); }
+const SELL_PRICE = { 3: 350, 4: 2200, 5: 15000 };
 
-    // 离线期间补回的星尘
-    const now = Date.now();
-    if (state.gems < MAX_REGEN) {
-      const periods = Math.floor((now - (state.lastRegen || now)) / REGEN_MS);
-      if (periods > 0) state.gems = Math.min(MAX_REGEN, state.gems + periods * COST);
-    }
-    state.lastRegen = now;
+const CARDS = [
+  { id:'s1', name:'星海之主', emoji:'🌌', rarity:5, color:'#7dd3fc' },
+  { id:'s2', name:'极夜蔷薇', emoji:'🌹', rarity:5, color:'#f472b6' },
+  { id:'s3', name:'熔金巨龙', emoji:'🐉', rarity:5, color:'#fb923c' },
+  { id:'a1', name:'月影剑士', emoji:'🗡️', rarity:4, color:'#c084fc' },
+  { id:'a2', name:'霜语法师', emoji:'❄️', rarity:4, color:'#93c5fd' },
+  { id:'a3', name:'雷光游侠', emoji:'⚡', rarity:4, color:'#fde047' },
+  { id:'a4', name:'森之守护', emoji:'🌿', rarity:4, color:'#86efac' },
+  { id:'b1', name:'见习战士', emoji:'⚔️', rarity:3, color:'#94a3b8' },
+  { id:'b2', name:'村庄弓手', emoji:'🏹', rarity:3, color:'#94a3b8' },
+  { id:'b3', name:'流浪商人', emoji:'🎒', rarity:3, color:'#94a3b8' },
+  { id:'b4', name:'草药学徒', emoji:'🌱', rarity:3, color:'#94a3b8' },
+  { id:'b5', name:'铁匠助手', emoji:'🔨', rarity:3, color:'#94a3b8' }
+];
+
+const PACKS = {
+  normal: {
+    name:'普通卡包', emoji:'📦', price:1800, count:3,
+    r5:0.6, r4:5.1, guarantee4:false
+  },
+  premium: {
+    name:'高级卡包', emoji:'🎁', price:4500, count:5,
+    r5:1.6, r4:10, guarantee4:false
+  },
+  deluxe: {
+    name:'豪华卡包', emoji:'💎', price:10000, count:10,
+    r5:3.0, r4:15, guarantee4:true
   }
+};
 
-  function save() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
-  }
+const SHELVES = {
+  wood:  { name:'木质货架', emoji:'🪵', price:2500, rate:8 },
+  metal: { name:'金属货架', emoji:'⚙️', price:4500, rate:16 },
+  lux:   { name:'豪华货架', emoji:'✨', price:8000, rate:30 }
+};
 
-  /* ================= 核心抽卡逻辑 ================= */
-  function rollOne() {
-    state.total++;
-    state.pity5++;
-    state.pity4++;
+const SHELF_POS = [-3.6, -1.2, 1.2, 3.6];
+const DEFAULT_STATE = {
+  shopName:'星海卡牌屋',
+  coins:5000,
+  pending:0,
+  owned:{},
+  packs:{ normal:0, premium:0, deluxe:0 },
+  shelfTypes:[]
+};
 
-    let rarity;
-    if (state.pity5 >= PITY5_MAX) {
-      rarity = 5;
-    } else if (state.pity4 >= PITY4_MAX) {
-      rarity = 4;
-    } else {
-      const r = Math.random() * 100;
-      if (r < RATE5)                rarity = 5;
-      else if (r < RATE5 + RATE4)   rarity = 4;
-      else                          rarity = 3;
-    }
-
-    if (rarity === 5)      { state.pity5 = 0; state.pity4 = 0; }
-    else if (rarity === 4) { state.pity4 = 0; }
-
-    const pool = CARDS.filter(c => c.rarity === rarity);
-    const card = pool[Math.floor(Math.random() * pool.length)];
-    state.owned[card.id] = (state.owned[card.id] || 0) + 1;
-    return card;
-  }
-
-  async function pull(count) {
-    if (busy) return;
-    const cost = COST * count;
-    if (state.gems < cost) {
-      toast('星尘不足，稍等恢复或去图鉴卖卡～');
-      return;
-    }
-
-    busy = true;
-    state.gems -= cost;
-    state.lastRegen = Date.now();
-
-    const results = [];
-    for (let i = 0; i < count; i++) results.push(rollOne());
-
-    save();
-    updateUI();
-
-    await showResults(results);
-
-    updateDex();
-    busy = false;
-    updateUI();
-    save();
-  }
-
-  /* ================= 卖卡逻辑 ================= */
-  function sellOne(id) {
-    const card = CARDS.find(c => c.id === id);
-    if (!card) return;
-    const n = state.owned[id] || 0;
-    if (n <= 0) return;
-
-    const gain = SELL_PRICE[card.rarity];
-
-    if (n === 1) {
-      if (!confirm(`确定卖掉【${card.name}】的最后一张吗？\n出售后图鉴会重新锁定，获得 ${gain} ✨`)) return;
-    }
-
-    state.owned[id] = n - 1;
-    if (state.owned[id] <= 0) delete state.owned[id];
-
-    state.gems += gain;
-    save();
-    updateUI();
-    updateDex();
-    toast(`已出售【${card.name}】×1，获得 +${gain} ✨`);
-  }
-
-  function sellAllDuplicates() {
-    let totalCount = 0;
-    let totalGain = 0;
-
-    CARDS.forEach(c => {
-      const n = state.owned[c.id] || 0;
-      if (n > 1) {
-        const dup = n - 1;
-        totalCount += dup;
-        totalGain += dup * SELL_PRICE[c.rarity];
-        state.owned[c.id] = 1;
-      }
-    });
-
-    if (totalCount === 0) {
-      toast('没有重复卡可以出售');
-      return;
-    }
-
-    if (!confirm(`确定一键出售所有重复卡（共 ${totalCount} 张，每种保留 1 张）吗？\n可获得 ${totalGain} ✨`)) return;
-
-    state.gems += totalGain;
-    save();
-    updateUI();
-    updateDex();
-    toast(`已出售重复卡 ${totalCount} 张，获得 +${totalGain} ✨`);
-  }
-
-  /* ================= 结果展示 ================= */
-  function showResults(cards) {
-    return new Promise(resolve => {
-      const overlay = els.overlay;
-      overlay.innerHTML = '';
-      overlay.classList.add('show');
-
-      const grid = document.createElement('div');
-      grid.className = 'result-grid' + (cards.length === 1 ? ' single' : '');
-      overlay.appendChild(grid);
-
-      const step  = cards.length === 1 ? 0 : 110;
-      const start = 180;
-
-      cards.forEach((c, i) => {
-        const el = document.createElement('div');
-        el.className = 'card r' + c.rarity;
-        el.style.setProperty('--c', c.color);
-        el.innerHTML =
-          '<div class="card-inner">' +
-            '<div class="stars">' + '★'.repeat(c.rarity) + '</div>' +
-            '<div class="emoji">' + c.emoji + '</div>' +
-            '<div class="name">' + c.name + '</div>' +
-          '</div>';
-        grid.appendChild(el);
-        setTimeout(() => el.classList.add('show'), start + i * step);
-      });
-
-      const hint = document.createElement('div');
-      hint.className = 'hint';
-      hint.textContent = '点击任意处继续';
-      overlay.appendChild(hint);
-
-      let ready = false;
-      setTimeout(() => { ready = true; }, start + (cards.length - 1) * step + 600);
-
-      overlay.onclick = () => {
-        if (!ready) return;
-        overlay.classList.remove('show');
-        overlay.onclick = null;
-        overlay.innerHTML = '';
-        resolve();
-      };
-    });
-  }
-
-  /* ================= UI 更新 ================= */
-  function updateUI() {
-    els.gems.textContent       = state.gems;
-    els.pity.textContent       = Math.max(0, PITY5_MAX - state.pity5);
-    els.totalPulls.textContent = state.total;
-    els.btn1.disabled  = busy || state.gems < COST;
-    els.btn10.disabled = busy || state.gems < COST * 10;
-  }
-
-  function updateDex() {
-    const ownedCount = CARDS.filter(c => state.owned[c.id]).length;
-    els.dexProgress.textContent = ownedCount + '/' + CARDS.length;
-    els.dexCount.textContent    = ownedCount + '/' + CARDS.length;
-
-    const sorted = CARDS.slice().sort((a, b) => b.rarity - a.rarity);
-    els.dexGrid.innerHTML = sorted.map(c => {
-      const n = state.owned[c.id] || 0;
-      const price = SELL_PRICE[c.rarity];
-      const sellBtn = n > 0
-        ? '<button class="dex-sell" data-id="' + c.id + '">卖1张 +' + price + '✨</button>'
-        : '';
-
-      return '<div class="dex-item r' + c.rarity + (n ? '' : ' locked') + '">' +
-               '<div class="dex-emoji">' + (n ? c.emoji : '❔') + '</div>' +
-               '<div class="dex-name">'  + (n ? c.name  : '???')   + '</div>' +
-               '<div class="dex-stars">' + '★'.repeat(c.rarity) + (n > 1 ? ' ×' + n : '') + '</div>' +
-               sellBtn +
-             '</div>';
-    }).join('');
-
-    els.dexGrid.querySelectorAll('.dex-sell').forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        sellOne(btn.dataset.id);
-      };
-    });
-  }
-
-  function toast(msg) {
-    const t = document.createElement('div');
-    t.className = 'toast';
-    t.textContent = msg;
-    document.body.appendChild(t);
-    setTimeout(() => t.remove(), 1800);
-  }
-
-  /* ================= 星尘自动恢复 ================= */
-  setInterval(() => {
-    if (state.gems >= MAX_REGEN) { state.lastRegen = Date.now(); return; }
-    const now = Date.now();
-    if (now - state.lastRegen >= REGEN_MS) {
-      state.gems = Math.min(MAX_REGEN, state.gems + COST);
-      state.lastRegen = now;
-      save();
-      updateUI();
-    }
-  }, 1000);
-
-  /* ================= 事件绑定 ================= */
-  els.btn1.onclick  = () => pull(1);
-  els.btn10.onclick = () => pull(10);
-  els.btnSellDup.onclick = sellAllDuplicates;
-
-  document.querySelectorAll('.tab').forEach(tab => {
-    tab.onclick = () => {
-      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      tab.classList.add('active');
-      document.getElementById(tab.dataset.tab).classList.add('active');
+/* ================= 存档 ================= */
+function loadState(){
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    const d = JSON.parse(raw);
+    return {
+      shopName: (typeof d.shopName === 'string' && d.shopName.trim()) ? d.shopName.trim() : DEFAULT_STATE.shopName,
+      coins: Number.isFinite(d.coins) ? Math.max(0, Math.floor(d.coins)) : 5000,
+      pending: Number.isFinite(d.pending) ? Math.max(0, d.pending) : 0,
+      owned: (d.owned && typeof d.owned === 'object') ? d.owned : {},
+      packs: {
+        normal: Number.isFinite(d.packs && d.packs.normal) ? d.packs.normal : 0,
+        premium: Number.isFinite(d.packs && d.packs.premium) ? d.packs.premium : 0,
+        deluxe: Number.isFinite(d.packs && d.packs.deluxe) ? d.packs.deluxe : 0
+      },
+      shelfTypes: Array.isArray(d.shelfTypes)
+        ? d.shelfTypes.filter(t => SHELVES[t]).slice(0,4)
+        : []
     };
+  } catch(e){
+    return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  }
+}
+function saveState(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch(e){}
+}
+
+const state = loadState();
+
+/* ================= 全局变量 ================= */
+let started = false;
+let phoneOpen = false;
+let phonePage = 'home';
+let lastOpenCards = null;
+let lastOpenPackName = '';
+let nearCash = false;
+let joyX = 0, joyY = 0;
+let dragPointer = null, lastPX = 0, lastPY = 0;
+let hudTimer = 0, saveTimer = 0;
+
+const player = { x:0, z:12 };
+let yaw = 0, pitch = 0;
+const keys = {};
+
+const esc = s => String(s).replace(/[&<>"']/g, m => ({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[m]));
+
+function toast(msg){
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 1800);
+}
+
+/* ================= Three.js 初始化 ================= */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fc7f0);
+scene.fog = new THREE.Fog(0x9fd0f0, 48, 125);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 300);
+camera.rotation.order = 'YXZ';
+
+const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.getElementById('game').appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+
+/* ================= 碰撞 ================= */
+const circleColliders = [];
+const rectColliders = [];
+function addCircle(x, z, r){ circleColliders.push({ x, z, r }); }
+function addRect(x1, x2, z1, z2){ rectColliders.push({ x1, x2, z1, z2 }); }
+
+function isBlocked(x, z){
+  const R = 0.38;
+  if (x * x + z * z > 66 * 66) return true;
+
+  for (const c of circleColliders){
+    const dx = x - c.x, dz = z - c.z;
+    const rr = c.r + R;
+    if (dx * dx + dz * dz < rr * rr) return true;
+  }
+  for (const r of rectColliders){
+    if (x > r.x1 - R && x < r.x2 + R && z > r.z1 - R && z < r.z2 + R) return true;
+  }
+  return false;
+}
+
+/* ================= 通用材质/几何 ================= */
+const stdMat = (color, extra = {}) => new THREE.MeshStandardMaterial({
+  color, roughness:0.85, metalness:0.05, ...extra
+});
+
+function addBox(parent, w, h, d, x, y, z, mat, cast = true, receive = true){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = cast;
+  m.receiveShadow = receive;
+  parent.add(m);
+  return m;
+}
+
+/* ================= 灯光 ================= */
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x4a6b3a, 1.5);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff1d0, 2.3);
+sun.position.set(35, 60, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -50;
+sun.shadow.camera.right = 50;
+sun.shadow.camera.top = 50;
+sun.shadow.camera.bottom = -50;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 150;
+scene.add(sun);
+scene.add(sun.target);
+
+/* ================= 地面 / 道路 / 天空 ================= */
+const groundMat = stdMat(0x5d8a47, { roughness:1 });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(190, 190), groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function addGroundPlane(w, d, x, z, color, y = 0.02){
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, d),
+    new THREE.MeshStandardMaterial({ color, roughness:1 })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, y, z);
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+
+addGroundPlane(4, 40, 0, 16, 0xb89b6a, 0.015);       // 主路
+addGroundPlane(74, 5, 0, 12, 0xb89b6a, 0.016);       // 横路
+addGroundPlane(7, 4, 0, -2, 0x9f9484, 0.018);        // 店铺前石板
+
+const plaza = new THREE.Mesh(
+  new THREE.CircleGeometry(9, 40),
+  new THREE.MeshStandardMaterial({ color:0xc2ad83, roughness:1 })
+);
+plaza.rotation.x = -Math.PI / 2;
+plaza.position.set(0, 0.025, 12);
+plaza.receiveShadow = true;
+scene.add(plaza);
+
+// 草地色块
+[
+  [-18,-18,7,0x527d3f], [18,-20,6,0x668f4d], [-24,22,8,0x537f40],
+  [24,24,7,0x5b8a48], [-8,44,9,0x4f7a3d], [12,46,8,0x638f4b],
+  [42,0,10,0x527d3f], [-42,2,10,0x5b8a48]
+].forEach(([x,z,r,c]) => {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24),
+    new THREE.MeshStandardMaterial({ color:c, roughness:1 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.008, z);
+  scene.add(m);
+});
+
+// 云
+function createCloud(x, y, z, s){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.85 });
+  [[0,0,0,4], [4,0.5,1,3], [-4,0.2,-1,3.2], [1,1.2,2,2.6]].forEach(([cx,cy,cz,r]) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mat);
+    m.position.set(cx, cy, cz);
+    m.scale.y = 0.45;
+    g.add(m);
+  });
+  g.position.set(x, y, z);
+  g.scale.setScalar(s);
+  scene.add(g);
+}
+createCloud(-45, 34, -55, 1.2);
+createCloud(40, 38, -60, 1.4);
+createCloud(-20, 42, -95, 1.7);
+createCloud(70, 36, 10, 1.1);
+createCloud(-65, 40, 30, 1.3);
+
+// 远山
+[
+  [-82,0,-45,28,15], [72,0,-70,32,17], [0,0,-105,36,18],
+  [-78,0,58,30,14], [86,0,48,32,16], [10,0,95,34,15]
+].forEach(([x,z,r,h]) => {
+  const m = new THREE.Mesh(
+    new THREE.ConeGeometry(r, h, 7),
+    stdMat(0x4d6b4a, { roughness:1 })
+  );
+  m.position.set(x, h/2 - 1, z);
+  scene.add(m);
+});
+
+/* ================= 店铺 ================= */
+const shop = new THREE.Group();
+scene.add(shop);
+
+const woodMat = stdMat(0x8b5a2b, { roughness:0.8 });
+const wallMat = stdMat(0xf0e2c4, { roughness:0.95 });
+const roofMat = stdMat(0x6b3f2a, { roughness:0.9 });
+
+// 地板
+addBox(shop, 10, 0.1, 8, 0, 0.05, -8, woodMat, false, true);
+
+// 墙
+addBox(shop, 10, 3.4, 0.3, 0, 1.7, -12, wallMat);
+addBox(shop, 0.3, 3.4, 8, -5, 1.7, -8, wallMat);
+addBox(shop, 0.3, 3.4, 8, 5, 1.7, -8, wallMat);
+addBox(shop, 3, 3.4, 0.3, -3.5, 1.7, -4, wallMat);
+addBox(shop, 3, 3.4, 0.3, 3.5, 1.7, -4, wallMat);
+addBox(shop, 4, 0.8, 0.3, 0, 3.0, -4, wallMat);
+
+// 门框装饰
+addBox(shop, 0.22, 2.65, 0.38, -2.08, 1.325, -4, woodMat);
+addBox(shop, 0.22, 2.65, 0.38, 2.08, 1.325, -4, woodMat);
+
+// 屋顶
+addBox(shop, 11, 0.35, 9, 0, 3.58, -8, roofMat, false, false);
+addBox(shop, 11.4, 0.14, 9.4, 0, 3.38, -8, roofMat, false, false);
+
+// 招牌底板 + 动态招牌
+addBox(shop, 5.8, 0.95, 0.12, 0, 3.05, -3.75, stdMat(0x11172f, { roughness:0.7 }), false, false);
+
+const signCanvas = document.createElement('canvas');
+signCanvas.width = 640;
+signCanvas.height = 100;
+const sctx = signCanvas.getContext('2d');
+const signTexture = new THREE.CanvasTexture(signCanvas);
+signTexture.colorSpace = THREE.SRGBColorSpace;
+
+function updateSign(text){
+  const w = 640, h = 100;
+  sctx.clearRect(0, 0, w, h);
+  sctx.fillStyle = '#11172f';
+  sctx.fillRect(0, 0, w, h);
+
+  sctx.strokeStyle = '#ffd166';
+  sctx.lineWidth = 5;
+  sctx.strokeRect(4, 4, w - 8, h - 8);
+
+  sctx.fillStyle = '#ffd166';
+  sctx.textAlign = 'center';
+  sctx.textBaseline = 'middle';
+
+  let fontSize = 62;
+  sctx.font = `800 ${fontSize}px system-ui,"PingFang SC","Microsoft YaHei",sans-serif`;
+  while (sctx.measureText(text).width > w - 70 && fontSize > 22){
+    fontSize -= 2;
+    sctx.font = `800 ${fontSize}px system-ui,"PingFang SC","Microsoft YaHei",sans-serif`;
+  }
+  sctx.fillText(text, w / 2, h / 2 + 2);
+  signTexture.needsUpdate = true;
+}
+
+const signMat = new THREE.MeshBasicMaterial({ map: signTexture });
+const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.8), signMat);
+signMesh.position.set(0, 3.05, -3.68);
+shop.add(signMesh);
+
+// 室内灯
+const innerLight = new THREE.PointLight(0xffd9a0, 28, 18, 1.4);
+innerLight.position.set(0, 3.0, -8);
+scene.add(innerLight);
+
+[[-2.5, 3.15, -7], [2.5, 3.15, -7]].forEach(([x,y,z]) => {
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 8, 6),
+    new THREE.MeshStandardMaterial({ color:0xffd27a, emissive:0xffb347, emissiveIntensity:2 })
+  );
+  bulb.position.set(x, y, z);
+  scene.add(bulb);
+});
+
+// 店铺碰撞
+addRect(-5.25, -4.75, -12.25, -3.75);
+addRect(4.75, 5.25, -12.25, -3.75);
+addRect(-5.25, 5.25, -12.25, -11.75);
+addRect(-5.25, -2.2, -4.25, -3.75);
+addRect(2.2, 5.25, -4.25, -3.75);
+
+/* ================= 收银台 ================= */
+function createCashierDesk(){
+  const g = new THREE.Group();
+  g.position.set(3.2, 0.1, -6.2);
+
+  addBox(g, 2.6, 1.0, 0.9, 0, 0.5, 0, stdMat(0x8b5a2b));
+  addBox(g, 2.75, 0.12, 1.0, 0, 1.06, 0, stdMat(0x3a2a1a));
+  addBox(g, 2.3, 0.35, 0.04, 0, 0.55, 0.47, stdMat(0xd9b382), false, false);
+
+  // 收银机
+  addBox(g, 0.68, 0.14, 0.46, 0.25, 1.19, -0.05, stdMat(0x2d3440));
+  const screen = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.36, 0.08),
+    new THREE.MeshStandardMaterial({ color:0x0b1a2a, emissive:0x4fc3f7, emissiveIntensity:0.9 })
+  );
+  screen.position.set(0.25, 1.44, -0.08);
+  screen.rotation.x = -0.22;
+  g.add(screen);
+
+  for (let i = 0; i < 5; i++){
+    addBox(g, 0.09, 0.05, 0.09, -0.18 + i * 0.11, 1.21, 0.12, stdMat(0xffd166), false, false);
+  }
+
+  scene.add(g);
+  addRect(1.85, 4.55, -6.75, -5.65);
+}
+createCashierDesk();
+
+/* ================= 角色模型 ================= */
+function createVillager(clothColor, hatColor){
+  const g = new THREE.Group();
+  const skin = stdMat(0xf1c27d, { roughness:0.9 });
+  const cloth = stdMat(clothColor, { roughness:0.9 });
+  const hatMat = stdMat(hatColor || 0x4a3427, { roughness:0.9 });
+  const pants = stdMat(0x3a3f52);
+
+  [-0.16, 0.16].forEach(x => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.7, 6), pants);
+    leg.position.set(x, 0.35, 0);
+    leg.castShadow = true;
+    g.add(leg);
   });
 
-  document.getElementById('btnReset').onclick = () => {
-    if (confirm('确定要清空所有记录吗？此操作不可恢复。')) {
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.9, 8), cloth);
+  body.position.y = 1.1;
+  body.castShadow = true;
+  g.add(body);
+
+  [-0.4, 0.4].forEach(x => {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 6), cloth);
+    arm.position.set(x, 1.18, 0);
+    arm.rotation.z = x > 0 ? -0.18 : 0.18;
+    arm.castShadow = true;
+    g.add(arm);
+  });
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), skin);
+  head.position.y = 1.78;
+  head.castShadow = true;
+  g.add(head);
+
+  const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.27, 0.16, 10), hatMat);
+  hat.position.y = 2.0;
+  hat.castShadow = true;
+  g.add(hat);
+
+  return g;
+}
+
+// 收银员
+const cashierNPC = createVillager(0x3b6fb5, 0x1f3a5f);
+cashierNPC.position.set(3.2, 0.1, -7.15);
+scene.add(cashierNPC);
+
+// 广场村民
+const villagers = [];
+[
+  { color:0x7c9a5b, hat:0x5a4a3a, cx:0, cz:12, radius:3.8, speed:0.32, phase:0 },
+  { color:0x9a6a7c, hat:0x4a3a5a, cx:0, cz:12, radius:5.6, speed:-0.25, phase:2.1 },
+  { color:0x5b7c9a, hat:0x3a4a5a, cx:-2, cz:4, radius:3.0, speed:0.28, phase:4.2 }
+].forEach(v => {
+  const g = createVillager(v.color, v.hat);
+  g.position.set(v.cx + Math.cos(v.phase) * v.radius, 0, v.cz + Math.sin(v.phase) * v.radius);
+  scene.add(g);
+  villagers.push({ ...v, group:g, angle:v.phase });
+});
+
+/* ================= 房屋 ================= */
+function createHouse(x, z, rot, w = 7, d = 6, h = 3.1, wallColor = 0xe8d9b8, roofColor = 0x9b4a3a){
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rot;
+
+  addBox(g, w + 0.3, 0.35, d + 0.3, 0, 0.175, 0, stdMat(0x8d8d8d));
+  addBox(g, w, h, d, 0, 0.35 + h / 2, 0, stdMat(wallColor));
+
+  // 屋顶
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(Math.max(w, d) * 0.68, 2.2, 4),
+    stdMat(roofColor, { roughness:0.9 })
+  );
+  roof.rotation.y = Math.PI / 4;
+  roof.position.y = 0.35 + h + 1.1;
+  roof.castShadow = true;
+  g.add(roof);
+
+  addBox(g, w + 0.8, 0.22, d + 0.8, 0, 0.35 + h + 0.08, 0, stdMat(0x5a3428));
+
+  // 门
+  addBox(g, 1.1, 1.9, 0.12, 0, 0.35 + 0.95, d / 2 + 0.07, stdMat(0x5a3a22));
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), stdMat(0xffd166, { metalness:0.7 }));
+  knob.position.set(0.35, 1.3, d / 2 + 0.16);
+  g.add(knob);
+
+  // 窗
+  [-w * 0.28, w * 0.28].forEach(wx => {
+    addBox(g, 1.05, 1.05, 0.06, wx, 0.35 + 1.75, d / 2 + 0.04, stdMat(0x4a3427), false, false);
+    const win = new THREE.Mesh(
+      new THREE.BoxGeometry(0.86, 0.86, 0.08),
+      new THREE.MeshStandardMaterial({
+        color:0x9fd0ff, emissive:0x4a7fb5, emissiveIntensity:0.5, roughness:0.3
+      })
+    );
+    win.position.set(wx, 0.35 + 1.75, d / 2 + 0.07);
+    g.add(win);
+  });
+
+  // 烟囱
+  addBox(g, 0.55, 1.4, 0.55, w * 0.25, 0.35 + h + 1.45, -d * 0.2, stdMat(0x8a5a4a));
+
+  scene.add(g);
+  addCircle(x, z, Math.max(w, d) * 0.62);
+}
+
+[
+  [-15, -6, 0.2, 7, 6, 3.1, 0xe8d9b8, 0x9b4a3a],
+  [15, -7, -0.2, 7, 6, 3.1, 0xdfe7c8, 0x7a4a5a],
+  [-15, 17, 0.3, 6, 6, 3.0, 0xe6d0b0, 0x8b5a3a],
+  [15, 18, -0.3, 6, 6, 3.0, 0xe2dcc8, 0x6b4a7a],
+  [-28, 4, 0.5, 6, 6, 3.0, 0xe8d9b8, 0x9b4a3a],
+  [28, 4, -0.5, 6, 6, 3.0, 0xdfe7c8, 0x7a4a5a],
+  [-10, 34, 0.1, 7, 6, 3.1, 0xe6d0b0, 0x8b5a3a],
+  [10, 36, -0.1, 7, 6, 3.1, 0xe2dcc8, 0x6b4a7a],
+  [30, 30, 0.4, 6, 6, 3.0, 0xe8d9b8, 0x9b4a3a],
+  [-30, 30, -0.4, 6, 6, 3.0, 0xdfe7c8, 0x7a4a5a]
+].forEach(args => createHouse(...args));
+
+/* ================= 树 ================= */
+const trunkMat = stdMat(0x6b4423, { roughness:1 });
+const leafMats = [stdMat(0x3f7a3a), stdMat(0x4f8a45), stdMat(0x356b33)];
+
+function createTree(x, z, scale = 1){
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 2.2, 7), trunkMat);
+  trunk.position.y = 1.1;
+  trunk.castShadow = true;
+  g.add(trunk);
+
+  [
+    [0, 2.7, 0, 1.25, 0],
+    [0.55, 3.25, 0.2, 1.0, 1],
+    [-0.45, 3.15, -0.2, 0.95, 2],
+    [0.05, 3.8, 0.05, 0.85, 1]
+  ].forEach(([tx, ty, tz, r, mi]) => {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 5), leafMats[mi]);
+    leaf.position.set(tx, ty, tz);
+    leaf.castShadow = true;
+    g.add(leaf);
+  });
+
+  g.position.set(x, 0, z);
+  g.scale.setScalar(scale);
+  scene.add(g);
+  addCircle(x, z, 0.68 * scale);
+}
+
+[
+  [-7,-16,1.1], [7,-16,1.0], [-10,2,0.9], [10,2,1.0],
+  [-22,-18,1.2], [23,-18,1.1], [-20,20,0.95], [20,22,1.0],
+  [-4,28,1.0], [4,29,0.95], [-32,-5,1.1], [32,-5,1.0],
+  [-35,20,1.1], [35,22,1.0], [-14,40,1.0], [14,42,1.1],
+  [40,10,1.05], [-40,10,1.0], [0,46,1.2], [-24,-30,1.2], [24,-30,1.1]
+].forEach(([x,z,s]) => createTree(x, z, s));
+
+/* ================= 井 ================= */
+function createWell(x, z){
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.45, 0.8, 16), stdMat(0x9a9a9a));
+  base.position.y = 0.4;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  g.add(base);
+
+  const water = new THREE.Mesh(
+    new THREE.CircleGeometry(1.02, 20),
+    new THREE.MeshStandardMaterial({ color:0x3d7fb5, roughness:0.2, metalness:0.1 })
+  );
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.81;
+  g.add(water);
+
+  [-1.0, 1.0].forEach(px => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.13, 2.0, 0.13), woodMat);
+    post.position.set(px, 1.8, 0);
+    post.castShadow = true;
+    g.add(post);
+  });
+
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.85, 4), stdMat(0x7a4a2a));
+  roof.rotation.y = Math.PI / 4;
+  roof.position.y = 3.0;
+  roof.castShadow = true;
+  g.add(roof);
+
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.12), woodMat);
+  beam.position.y = 2.55;
+  g.add(beam);
+
+  scene.add(g);
+  addCircle(x, z, 1.65);
+}
+createWell(6, 7);
+
+/* ================= 路灯 ================= */
+function createLamp(x, z){
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 3.2, 8), stdMat(0x2d3340));
+  pole.position.y = 1.6;
+  pole.castShadow = true;
+  g.add(pole);
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 10, 8),
+    new THREE.MeshStandardMaterial({ color:0xffd27a, emissive:0xffb347, emissiveIntensity:2.0 })
+  );
+  bulb.position.y = 3.3;
+  g.add(bulb);
+
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.3, 8), stdMat(0x2d3340));
+  cap.position.y = 3.56;
+  g.add(cap);
+
+  scene.add(g);
+  addCircle(x, z, 0.28);
+}
+[
+  [-3.2, -2.8], [3.2, -2.8],
+  [-3.1, 4], [3.1, 4],
+  [-3.1, 17], [3.1, 17],
+  [-3.1, 25], [3.1, 25],
+  [-8.5, 12], [8.5, 12]
+].forEach(([x,z]) => createLamp(x, z));
+
+/* ================= 货架 ================= */
+const shelfMeshes = [null, null, null, null];
+const packBoxColors = [0xef4444, 0x3b82f6, 0x22c55e, 0xf59e0b, 0xa855f7, 0xec4899];
+
+const shelfStyles = {
+  wood:  { frame:0x8b5a2b, board:0x6b4423, metalness:0.05 },
+  metal: { frame:0x9aa5b1, board:0x6b7480, metalness:0.75 },
+  lux:   { frame:0xd4af37, board:0x3a2f1a, metalness:0.55 }
+};
+
+function makeShelf(type){
+  const st = shelfStyles[type] || shelfStyles.wood;
+  const g = new THREE.Group();
+  const frameMat = stdMat(st.frame, { metalness:st.metalness, roughness:0.5 });
+  const boardMat = stdMat(st.board, { metalness:st.metalness, roughness:0.7 });
+
+  // 立柱
+  [-0.9, 0.9].forEach(fx => {
+    [-0.25, 0.25].forEach(fz => {
+      addBox(g, 0.1, 2.3, 0.1, fx, 1.15, fz, frameMat);
+    });
+  });
+
+  // 层板
+  [0.35, 0.85, 1.35, 1.85].forEach(by => {
+    addBox(g, 1.82, 0.08, 0.56, 0, by, 0, boardMat);
+  });
+
+  // 背板
+  addBox(g, 1.8, 2.1, 0.06, 0, 1.15, -0.27, boardMat);
+
+  // 卡包盒
+  [0.35, 0.85, 1.35, 1.85].forEach((by, li) => {
+    [-0.58, 0, 0.58].forEach((bx, bi) => {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.42, 0.1),
+        new THREE.MeshStandardMaterial({
+          color: packBoxColors[(li * 3 + bi) % packBoxColors.length],
+          roughness:0.55,
+          emissive: packBoxColors[(li * 3 + bi) % packBoxColors.length],
+          emissiveIntensity:0.08
+        })
+      );
+      box.position.set(bx, by + 0.04 + 0.21, 0.06);
+      box.rotation.y = (li + bi) % 2 === 0 ? 0.06 : -0.06;
+      box.castShadow = true;
+      g.add(box);
+    });
+  });
+
+  return g;
+}
+
+function createShelfMesh(index, type){
+  if (index < 0 || index > 3) return;
+  if (shelfMeshes[index]){
+    scene.remove(shelfMeshes[index]);
+  }
+  const g = makeShelf(type);
+  const x = SHELF_POS[index];
+  g.position.set(x, 0.1, -10.7);
+  scene.add(g);
+  shelfMeshes[index] = g;
+
+  addRect(x - 0.95, x + 0.95, -11.0, -10.35);
+}
+
+// 读取存档货架
+state.shelfTypes.forEach((t, i) => createShelfMesh(i, t));
+
+/* ================= 手机商店逻辑 ================= */
+const phoneOverlay = document.getElementById('phoneOverlay');
+const phoneContent = document.getElementById('phoneContent');
+const phoneCoinsEl = document.getElementById('phoneCoins');
+const phoneCloseBtn = document.getElementById('phoneClose');
+
+function resetJoystick(){
+  joyX = 0;
+  joyY = 0;
+  const knob = document.getElementById('joyKnob');
+  if (knob) knob.style.transform = 'translate(0,0)';
+}
+
+function openPhone(){
+  if (!started) return;
+  phoneOpen = true;
+  phonePage = 'home';
+  phoneOverlay.classList.add('show');
+  resetJoystick();
+  dragPointer = null;
+  renderPhone();
+}
+function closePhone(){
+  phoneOpen = false;
+  phoneOverlay.classList.remove('show');
+  resetJoystick();
+}
+phoneCloseBtn.onclick = closePhone;
+phoneOverlay.addEventListener('click', e => {
+  if (e.target === phoneOverlay) closePhone();
+});
+
+function phoneHeader(title){
+  return `<div class="phone-header">
+    <button class="back-btn" data-action="nav" data-page="home">←</button>
+    <div class="phone-title">${esc(title)}</div>
+    <div class="phone-spacer"></div>
+  </div>`;
+}
+
+function renderPhone(){
+  phoneCoinsEl.textContent = state.coins;
+  const ownedCount = CARDS.filter(c => (state.owned[c.id] || 0) > 0).length;
+  const packTotal = Object.values(state.packs).reduce((a,b) => a + b, 0);
+  let html = '';
+
+  if (phonePage === 'home'){
+    html = `
+      <div class="phone-home-title">✦ 星海商店</div>
+      <div class="app-grid">
+        <button class="app-btn" data-action="nav" data-page="packs">
+          <span>📦</span><b>卡包商店</b><small>购买卡包</small>
+        </button>
+        <button class="app-btn" data-action="nav" data-page="inventory">
+          <span>🎒</span><b>卡包库存</b><small>${packTotal} 个待开</small>
+        </button>
+        <button class="app-btn" data-action="nav" data-page="dex">
+          <span>🃏</span><b>图鉴卖卡</b><small>${ownedCount}/${CARDS.length}</small>
+        </button>
+        <button class="app-btn" data-action="nav" data-page="shop">
+          <span>🏪</span><b>店铺管理</b><small>${esc(state.shopName)}</small>
+        </button>
+      </div>
+      <div class="phone-note">💰 金币 ${state.coins} ｜ 待收银 ${Math.floor(state.pending)}</div>
+    `;
+  }
+
+  else if (phonePage === 'packs'){
+    html = phoneHeader('卡包商店');
+    Object.keys(PACKS).forEach(id => {
+      const p = PACKS[id];
+      html += `
+        <div class="pack-item">
+          <div class="pack-emoji">${p.emoji}</div>
+          <div class="pack-info">
+            <div class="pack-name">${esc(p.name)}</div>
+            <div class="pack-desc">
+              ${p.count}张 · 5★ ${p.r5}% / 4★ ${p.r4}%${p.guarantee4 ? ' · 必出4★+' : ''}
+            </div>
+            <div class="pack-meta">💰 ${p.price} ｜ 库存 ${state.packs[id] || 0}</div>
+          </div>
+          <button class="buy-btn" data-action="buy-pack" data-id="${id}">购买</button>
+        </div>
+      `;
+    });
+    html += `<div class="phone-note">购买后到「卡包库存」开启</div>`;
+  }
+
+  else if (phonePage === 'inventory'){
+    html = phoneHeader('卡包库存');
+
+    if (lastOpenCards && lastOpenCards.length){
+      html += `<div class="phone-section-title">上次开启：${esc(lastOpenPackName)}</div>`;
+      html += `<div class="result-grid-phone">`;
+      lastOpenCards.forEach(c => {
+        html += `
+          <div class="mini-card r${c.rarity}">
+            <div class="mc-stars">${'★'.repeat(c.rarity)}</div>
+            <div class="mc-emoji">${c.emoji}</div>
+            <div class="mc-name">${esc(c.name)}</div>
+          </div>
+        `;
+      });
+      html += `</div>`;
+    }
+
+    const ownedPacks = Object.keys(PACKS).filter(id => (state.packs[id] || 0) > 0);
+    if (!ownedPacks.length && !(lastOpenCards && lastOpenCards.length)){
+      html += `<div class="phone-note" style="margin-top:30px;">背包里还没有卡包，去卡包商店买一点吧～</div>`;
+    } else {
+      ownedPacks.forEach(id => {
+        const p = PACKS[id];
+        html += `
+          <div class="pack-item">
+            <div class="pack-emoji">${p.emoji}</div>
+            <div class="pack-info">
+              <div class="pack-name">${esc(p.name)}</div>
+              <div class="pack-desc">${p.count}张 · 5★ ${p.r5}% / 4★ ${p.r4}%${p.guarantee4 ? ' · 必出4★+' : ''}</div>
+              <div class="pack-meta">持有 ${state.packs[id]} 个</div>
+            </div>
+            <button class="buy-btn" data-action="open-pack" data-id="${id}">打开</button>
+          </div>
+        `;
+      });
+    }
+    html += `<div class="phone-note">打开卡包会一次性抽出全部卡牌并进入图鉴</div>`;
+  }
+
+  else if (phonePage === 'dex'){
+    html = phoneHeader('图鉴卖卡');
+    html += `<div class="phone-note" style="margin:0 0 12px; text-align:left;">
+      出售价格：3★ ${SELL_PRICE[3]} ｜ 4★ ${SELL_PRICE[4]} ｜ 5★ ${SELL_PRICE[5]}
+    </div>`;
+
+    const sorted = CARDS.slice().sort((a,b) => b.rarity - a.rarity);
+    sorted.forEach(c => {
+      const n = state.owned[c.id] || 0;
+      html += `
+        <div class="dex-row">
+          <div class="dr-emoji">${n ? c.emoji : '❔'}</div>
+          <div class="dr-info">
+            <div class="dr-name">${n ? esc(c.name) : '???'}</div>
+            <div class="dr-sub">${'★'.repeat(c.rarity)} · 持有 ${n} · 卖价 ${SELL_PRICE[c.rarity]}</div>
+          </div>
+          ${n ? `<button class="sell-btn" data-action="sell-card" data-id="${c.id}">卖1张</button>` : ''}
+        </div>
+      `;
+    });
+  }
+
+  else if (phonePage === 'shop'){
+    html = phoneHeader('店铺管理');
+    html += `
+      <div class="shop-field">
+        <label>店铺名称（会同步到门口招牌）</label>
+        <div class="field-row">
+          <input id="phoneShopName" maxlength="12" value="${esc(state.shopName)}" />
+          <button class="save-btn" data-action="save-shop">保存</button>
+        </div>
+      </div>
+      <div class="shelf-status">
+        已放置货架 <b>${state.shelfTypes.length}/4</b> ｜ 待收银 <b>${Math.floor(state.pending)}</b>
+      </div>
+    `;
+
+    Object.keys(SHELVES).forEach(id => {
+      const s = SHELVES[id];
+      html += `
+        <div class="pack-item">
+          <div class="pack-emoji">${s.emoji}</div>
+          <div class="pack-info">
+            <div class="pack-name">${esc(s.name)}</div>
+            <div class="pack-desc">收入 +${s.rate} 金币/秒，自动累计到收银台</div>
+            <div class="pack-meta">💰 ${s.price}</div>
+          </div>
+          <button class="buy-btn" data-action="buy-shelf" data-id="${id}">购买</button>
+        </div>
+      `;
+    });
+
+    html += `<div class="phone-note">货架会摆进店铺后墙，最多 4 个</div>`;
+    html += `<button class="danger-btn" data-action="reset">清空存档</button>`;
+  }
+
+  phoneContent.innerHTML = html;
+}
+
+phoneContent.addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+
+  if (action === 'nav'){
+    phonePage = btn.dataset.page;
+    renderPhone();
+  }
+  else if (action === 'buy-pack'){
+    buyPack(btn.dataset.id);
+  }
+  else if (action === 'open-pack'){
+    openPack(btn.dataset.id);
+  }
+  else if (action === 'sell-card'){
+    sellCard(btn.dataset.id);
+  }
+  else if (action === 'buy-shelf'){
+    buyShelf(btn.dataset.id);
+  }
+  else if (action === 'save-shop'){
+    const inp = document.getElementById('phoneShopName');
+    const val = inp ? inp.value.trim() : '';
+    if (!val){ toast('店名不能为空'); return; }
+    state.shopName = val.slice(0, 12);
+    saveState();
+    updateSign(state.shopName);
+    updateHUD();
+    renderPhone();
+    toast('店名已更新');
+  }
+  else if (action === 'reset'){
+    if (confirm('确定清空存档吗？此操作不可恢复。')){
       localStorage.removeItem(SAVE_KEY);
       location.reload();
     }
-  };
-
-  /* ================= PWA：注册 Service Worker ================= */
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
   }
+});
 
-  /* ================= PWA：安装到桌面 ================= */
-  let deferredPrompt = null;
-  const installBtn = document.getElementById('installBtn');
+/* ================= 商店操作 ================= */
+function buyPack(id){
+  const p = PACKS[id];
+  if (!p) return;
+  if (state.coins < p.price){ toast('金币不足'); return; }
+  state.coins -= p.price;
+  state.packs[id] = (state.packs[id] || 0) + 1;
+  saveState();
+  updateHUD();
+  renderPhone();
+  toast(`购买 ${p.name} ×1`);
+}
 
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    document.body.classList.add('can-install');
+function randomCardByRarity(rarity){
+  const pool = CARDS.filter(c => c.rarity === rarity);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function rollPack(id){
+  const p = PACKS[id];
+  const results = [];
+  for (let i = 0; i < p.count; i++){
+    const r = Math.random() * 100;
+    let rarity;
+    if (r < p.r5) rarity = 5;
+    else if (r < p.r5 + p.r4) rarity = 4;
+    else rarity = 3;
+    results.push(randomCardByRarity(rarity));
+  }
+  if (p.guarantee4 && !results.some(c => c.rarity >= 4)){
+    results[results.length - 1] = randomCardByRarity(4);
+  }
+  return results;
+}
+
+function openPack(id){
+  const p = PACKS[id];
+  if (!p) return;
+  if (!state.packs[id] || state.packs[id] <= 0){ toast('没有这个卡包'); return; }
+  state.packs[id]--;
+  if (state.packs[id] <= 0) delete state.packs[id];
+
+  const results = rollPack(id);
+  results.forEach(c => {
+    state.owned[c.id] = (state.owned[c.id] || 0) + 1;
   });
 
-  if (installBtn) {
-    installBtn.addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      document.body.classList.remove('can-install');
-    });
+  lastOpenCards = results;
+  lastOpenPackName = p.name;
+  saveState();
+  updateHUD();
+  renderPhone();
+  toast(`开启 ${p.name}，获得 ${results.length} 张卡`);
+}
+
+function sellCard(id){
+  const card = CARDS.find(c => c.id === id);
+  if (!card) return;
+  const n = state.owned[id] || 0;
+  if (n <= 0) return;
+
+  const price = SELL_PRICE[card.rarity];
+  if (n === 1){
+    if (!confirm(`确定卖掉【${card.name}】的最后一张吗？\n出售后图鉴会重新锁定，获得 ${price} 金币`)) return;
   }
 
-  window.addEventListener('appinstalled', () => {
-    deferredPrompt = null;
-    document.body.classList.remove('can-install');
+  state.owned[id] = n - 1;
+  if (state.owned[id] <= 0) delete state.owned[id];
+  state.coins += price;
+
+  saveState();
+  updateHUD();
+  renderPhone();
+  toast(`出售【${card.name}】×1，获得 +${price} 金币`);
+}
+
+function buyShelf(type){
+  const s = SHELVES[type];
+  if (!s) return;
+  if (state.shelfTypes.length >= 4){ toast('店内货架位已满（最多4个）'); return; }
+  if (state.coins < s.price){ toast('金币不足'); return; }
+
+  state.coins -= s.price;
+  const index = state.shelfTypes.length;
+  state.shelfTypes.push(type);
+  createShelfMesh(index, type);
+
+  saveState();
+  updateHUD();
+  renderPhone();
+  toast(`已购买${s.name}，摆进店铺`);
+}
+
+/* ================= HUD 更新 ================= */
+const hudCoins = document.getElementById('hudCoins');
+const hudPending = document.getElementById('hudPending');
+const hudShopName = document.getElementById('hudShopName');
+const interactWrap = document.getElementById('interactWrap');
+const interactBtn = document.getElementById('interactBtn');
+const interactHint = document.getElementById('interactHint');
+
+function updateHUD(){
+  hudCoins.textContent = state.coins;
+  hudPending.textContent = Math.floor(state.pending);
+  hudShopName.textContent = state.shopName;
+  phoneCoinsEl.textContent = state.coins;
+
+  const amount = Math.floor(state.pending);
+  interactBtn.textContent = amount > 0 ? `💵 收银 +${amount}` : '💵 收银';
+  interactHint.textContent = `收银台 · 待收银 ${amount} 金币`;
+}
+
+function collectCash(){
+  if (!started || phoneOpen) return;
+  if (!nearCash) return;
+  const amount = Math.floor(state.pending);
+  if (amount <= 0){ toast('暂时没有待收银'); return; }
+  state.pending -= amount;
+  state.coins += amount;
+  saveState();
+  updateHUD();
+  toast(`收银 +${amount} 金币`);
+}
+interactBtn.onclick = collectCash;
+
+/* ================= 控制 ================= */
+const joystick = document.getElementById('joystick');
+const joyKnob = document.getElementById('joyKnob');
+let joyPointer = null;
+
+function updateJoy(e){
+  const rect = joystick.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let dx = e.clientX - cx;
+  let dy = e.clientY - cy;
+  const max = rect.width / 2 - 22;
+  const len = Math.hypot(dx, dy);
+  if (len > max){
+    dx *= max / len;
+    dy *= max / len;
+  }
+  joyX = dx / max;
+  joyY = dy / max;
+  joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+}
+
+joystick.addEventListener('pointerdown', e => {
+  if (!started || phoneOpen) return;
+  e.preventDefault();
+  e.stopPropagation();
+  joyPointer = e.pointerId;
+  joystick.setPointerCapture(e.pointerId);
+  updateJoy(e);
+});
+joystick.addEventListener('pointermove', e => {
+  if (e.pointerId !== joyPointer) return;
+  e.preventDefault();
+  updateJoy(e);
+});
+function endJoy(e){
+  if (joyPointer !== e.pointerId) return;
+  joyPointer = null;
+  resetJoystick();
+}
+joystick.addEventListener('pointerup', endJoy);
+joystick.addEventListener('pointercancel', endJoy);
+
+// 视角拖动
+canvas.addEventListener('pointerdown', e => {
+  if (!started || phoneOpen) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  dragPointer = e.pointerId;
+  lastPX = e.clientX;
+  lastPY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerId !== dragPointer) return;
+  const dx = e.clientX - lastPX;
+  const dy = e.clientY - lastPY;
+  lastPX = e.clientX;
+  lastPY = e.clientY;
+  yaw -= dx * 0.0035;
+  pitch -= dy * 0.0035;
+  pitch = Math.max(-1.22, Math.min(1.22, pitch));
+});
+function endDrag(e){
+  if (e.pointerId === dragPointer) dragPointer = null;
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+// 键盘
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyM'){
+    if (!started) return;
+    if (phoneOpen) closePhone(); else openPhone();
+  }
+  if (e.code === 'Escape' && phoneOpen) closePhone();
+  if (e.code === 'KeyE') collectCash();
+});
+window.addEventListener('keyup', e => {
+  keys[e.code] = false;
+});
+
+document.getElementById('phoneBtn').onclick = openPhone;
+
+/* ================= 开始界面 ================= */
+const startOverlay = document.getElementById('startOverlay');
+const startShopName = document.getElementById('startShopName');
+const startBtn = document.getElementById('startBtn');
+const hud = document.getElementById('hud');
+
+startShopName.value = state.shopName;
+updateSign(state.shopName);
+
+function startGame(){
+  const name = (startShopName.value || '').trim().slice(0, 12) || '星海卡牌屋';
+  state.shopName = name;
+  saveState();
+  updateSign(name);
+  startOverlay.classList.add('hide');
+  hud.style.display = 'block';
+  started = true;
+  updateHUD();
+  toast(`欢迎来到 ${name}`);
+}
+startBtn.onclick = startGame;
+startShopName.addEventListener('keydown', e => {
+  if (e.key === 'Enter') startGame();
+});
+
+/* ================= 更新循环 ================= */
+const clock = new THREE.Clock();
+const startPos = { x:0, z:12 };
+
+function update(dt){
+  if (started && !phoneOpen){
+    const f =
+      (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) -
+      (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) -
+      joyY;
+
+    const r =
+      (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) -
+      (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) +
+      joyX;
+
+    const len = Math.hypot(f, r);
+    let nf = f, nr = r;
+    if (len > 1){ nf = f / len; nr = r / len; }
+
+    if (len > 0.01){
+      const speed = 4.6;
+      const mx = (-Math.sin(yaw) * nf + Math.cos(yaw) * nr) * speed * dt;
+      const mz = (-Math.cos(yaw) * nf - Math.sin(yaw) * nr) * speed * dt;
+
+      const nx = player.x + mx;
+      if (!isBlocked(nx, player.z)) player.x = nx;
+
+      const nz = player.z + mz;
+      if (!isBlocked(player.x, nz)) player.z = nz;
+    }
+  }
+
+  camera.position.set(player.x, 1.7, player.z);
+  camera.rotation.x = pitch;
+  camera.rotation.y = yaw;
+  camera.rotation.z = 0;
+
+  // 货架累计收入
+  if (started){
+    let rate = 0;
+    state.shelfTypes.forEach(t => {
+      if (SHELVES[t]) rate += SHELVES[t].rate;
+    });
+    if (rate > 0) state.pending += rate * dt;
+  }
+
+  // 村民走动
+  villagers.forEach(v => {
+    v.angle += v.speed * dt;
+    v.group.position.x = v.cx + Math.cos(v.angle) * v.radius;
+    v.group.position.z = v.cz + Math.sin(v.angle) * v.radius;
+    v.group.rotation.y = -v.angle + Math.PI / 2;
   });
 
-  /* ================= 启动 ================= */
-  load();
-  updateUI();
-  updateDex();
-})();
+  // 收银台接近判断
+  const dCash = Math.hypot(player.x - 3.2, player.z + 6.2);
+  nearCash = started && !phoneOpen &&
+    player.x > -4.8 && player.x < 4.7 &&
+    player.z < -4.2 && player.z > -11.8 &&
+    dCash < 2.9;
+
+  interactWrap.classList.toggle('show', nearCash);
+
+  hudTimer += dt;
+  if (hudTimer > 0.15){
+    hudTimer = 0;
+    updateHUD();
+  }
+
+  saveTimer += dt;
+  if (saveTimer > 5 && started){
+    saveTimer = 0;
+    saveState();
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt);
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ================= PWA ================= */
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+/* ================= 启动 ================= */
+updateHUD();
+animate();
 </script>
 </body>
 </html>
