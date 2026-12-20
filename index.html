@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>星海抽卡 · Gacha</title>
+
+<!-- ===== PWA ===== -->
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<meta name="theme-color" content="#070912">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="星海抽卡">
+<meta name="mobile-web-app-capable" content="yes">
+
+<style>
+  :root{
+    --gold:#ffd166;
+    --purple:#c084fc;
+    --blue:#60a5fa;
+    --panel:rgba(255,255,255,.05);
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body{
+    margin:0; min-height:100vh;
+    padding: calc(18px + env(safe-area-inset-top))
+             calc(16px + env(safe-area-inset-right))
+             calc(40px + env(safe-area-inset-bottom))
+             calc(16px + env(safe-area-inset-left));
+    display:flex; justify-content:center;
+    font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:#e8ecff;
+    background:
+      radial-gradient(900px 500px at 50% -10%, #2a2f5e 0%, transparent 60%),
+      radial-gradient(700px 400px at 90% 100%, #2a1a4a 0%, transparent 60%),
+      #070912;
+    background-attachment:fixed;
+  }
+  .app{ width:100%; max-width:720px; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+  .logo{ font-weight:800; letter-spacing:2px; font-size:17px; color:var(--gold); white-space:nowrap; }
+  .stats{ display:flex; gap:8px; }
+  .pill{
+    display:flex; align-items:center; gap:6px;
+    padding:7px 14px; border-radius:999px; font-size:13px;
+    background:var(--panel); border:1px solid rgba(255,255,255,.1);
+    white-space:nowrap;
+  }
+  .pill b{ color:var(--gold); }
+
+  /* ---------- Tab ---------- */
+  .tabs{
+    display:flex; gap:8px; margin-bottom:16px; padding:5px;
+    background:rgba(255,255,255,.04); border-radius:12px;
+  }
+  .tab{
+    flex:1; padding:10px; border-radius:9px; border:0; cursor:pointer;
+    background:transparent; color:#9aa3c7; font-size:14px; font-weight:600;
+    font-family:inherit; transition:.2s;
+  }
+  .tab.active{
+    background:linear-gradient(180deg,#2b3466,#1a2044); color:#fff;
+    box-shadow:0 2px 10px rgba(0,0,0,.3);
+  }
+
+  .view{ display:none; }
+  .view.active{ display:block; animation:fade .3s ease; }
+  @keyframes fade{ from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
+
+  /* ---------- 卡池横幅 ---------- */
+  .banner{
+    position:relative; overflow:hidden; text-align:center;
+    padding:30px 20px 26px; border-radius:20px;
+    border:1px solid rgba(255,255,255,.09);
+    background:
+      radial-gradient(400px 200px at 78% 12%, rgba(140,110,255,.45), transparent 65%),
+      radial-gradient(350px 200px at 18% 88%, rgba(80,170,255,.35), transparent 65%),
+      linear-gradient(160deg,#161a36,#0b0f20);
+  }
+  .banner-title{
+    font-size:22px; font-weight:800; letter-spacing:1px;
+    background:linear-gradient(90deg,#ffd166,#ff9ad5,#8ecaff);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .banner-sub{ margin-top:8px; font-size:12px; color:#9aa3c7; letter-spacing:.5px; }
+  .banner-cards{ display:flex; justify-content:center; gap:14px; margin-top:22px; }
+  .preview{
+    width:64px; height:84px; border-radius:12px; display:grid; place-items:center;
+    font-size:30px;
+    background:linear-gradient(160deg,#2e2550,#141a30);
+    border:1px solid rgba(255,209,102,.55);
+    box-shadow:0 0 22px rgba(255,209,102,.28), inset 0 0 20px rgba(255,209,102,.08);
+    animation:float 3.2s ease-in-out infinite;
+  }
+  .preview:nth-child(2){ animation-delay:.5s; }
+  .preview:nth-child(3){ animation-delay:1s; }
+  @keyframes float{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)} }
+
+  /* ---------- 抽卡按钮 ---------- */
+  .actions{ display:flex; gap:12px; margin-top:18px; }
+  .btn{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+    padding:15px 10px; border-radius:16px; cursor:pointer;
+    font-size:16px; font-weight:800; font-family:inherit;
+    color:#dfe6ff; background:linear-gradient(180deg,#232b52,#141930);
+    border:1px solid rgba(255,255,255,.13);
+    transition:transform .15s, box-shadow .2s, border-color .2s;
+  }
+  .btn small{ font-size:12px; font-weight:600; opacity:.65; }
+  .btn:hover:not(:disabled){ transform:translateY(-2px); border-color:var(--gold); box-shadow:0 8px 24px rgba(0,0,0,.4); }
+  .btn:active:not(:disabled){ transform:scale(.97); }
+  .btn.primary{
+    background:linear-gradient(180deg,#ffd977,#e0a13a);
+    color:#2b1c00; border-color:#ffe3a0;
+    box-shadow:0 6px 22px rgba(255,200,90,.28);
+  }
+  .btn:disabled{ opacity:.38; cursor:not-allowed; box-shadow:none; }
+
+  .tip{ margin-top:14px; text-align:center; font-size:12px; color:#8b93b8; }
+  .tip b{ color:var(--gold); }
+
+  /* ---------- 安装按钮 ---------- */
+  .install-btn{
+    display:none; width:100%; margin-top:12px; padding:13px;
+    border-radius:14px; border:1px dashed rgba(255,209,102,.5);
+    background:rgba(255,209,102,.08); color:#ffd166;
+    font-family:inherit; font-size:14px; font-weight:700; cursor:pointer;
+    transition:.2s;
+  }
+  .install-btn:hover{ background:rgba(255,209,102,.15); }
+  body.can-install .install-btn{ display:block; }
+
+  /* ---------- 抽卡结果层 ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:60; display:none;
+    align-items:center; justify-content:center; padding:20px;
+    background:rgba(4,6,14,.93);
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+  }
+  .overlay.show{ display:flex; }
+
+  .result-grid{
+    width:100%; max-width:720px;
+    display:grid; grid-template-columns:repeat(5,1fr); gap:10px;
+  }
+  .result-grid.single{ grid-template-columns:1fr; max-width:200px; }
+
+  .card{
+    position:relative; overflow:hidden;
+    aspect-ratio:3/4; border-radius:14px;
+    display:grid; place-items:center;
+    background:linear-gradient(165deg,#232b54,#0d1224);
+    border:1.5px solid rgba(255,255,255,.13);
+    opacity:0; transform:translateY(26px) scale(.85) rotateY(70deg);
+    transition:opacity .38s ease, transform .55s cubic-bezier(.2,.9,.3,1.25);
+    will-change:transform,opacity;
+  }
+  .card.show{ opacity:1; transform:none; }
+  .card-inner{
+    position:relative; z-index:2;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .card .emoji{
+    font-size:clamp(1.5rem,5.5vw,2.6rem); line-height:1;
+    filter:drop-shadow(0 0 12px var(--c,#fff));
+  }
+  .card .name{ font-size:clamp(.55rem,1.6vw,.8rem); color:#c8d0f0; text-align:center; padding:0 4px; }
+  .card .stars{ font-size:clamp(.5rem,1.5vw,.7rem); letter-spacing:1px; }
+
+  .card.r5{
+    border-color:#ffd166;
+    box-shadow:0 0 26px rgba(255,209,102,.65), inset 0 0 36px rgba(255,209,102,.14);
+  }
+  .card.r5 .stars{ color:#ffd166; }
+  .card.r5::before{
+    content:''; position:absolute; inset:-60%;
+    background:conic-gradient(from 0deg,
+      transparent 0deg, rgba(255,209,102,.55) 40deg, transparent 90deg,
+      transparent 180deg, rgba(255,209,102,.35) 230deg, transparent 300deg);
+    animation:spin 4s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg) } }
+
+  .card.r4{
+    border-color:#c084fc;
+    box-shadow:0 0 16px rgba(192,132,252,.42), inset 0 0 26px rgba(192,132,252,.1);
+  }
+  .card.r4 .stars{ color:#c084fc; }
+
+  .card.r3{
+    border-color:#5b8fd8;
+    box-shadow:inset 0 0 20px rgba(96,165,250,.08);
+  }
+  .card.r3 .stars{ color:#60a5fa; }
+
+  .result-grid.single .card .emoji{ font-size:3.6rem; }
+  .result-grid.single .card .name{ font-size:.95rem; }
+  .result-grid.single .card .stars{ font-size:.85rem; }
+
+  .hint{
+    position:absolute; left:0; right:0; bottom:22px;
+    text-align:center; font-size:13px; color:#7d86ab;
+    animation:blink 1.6s ease-in-out infinite;
+  }
+  @keyframes blink{ 0%,100%{opacity:.45} 50%{opacity:1} }
+
+  /* ---------- 图鉴 ---------- */
+  .dex-head{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:12px; font-size:13px; color:#9aa3c7;
+  }
+  .dex-head b{ color:var(--gold); }
+  .link{
+    background:none; border:0; color:#7d86ab; font-size:12px;
+    cursor:pointer; text-decoration:underline; font-family:inherit;
+  }
+  .link:hover{ color:#ff8a8a; }
+
+  .dex-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:10px; }
+  .dex-item{
+    padding:12px 6px; border-radius:14px; text-align:center;
+    background:linear-gradient(165deg,#1b2242,#0e1326);
+    border:1px solid rgba(255,255,255,.09);
+    transition:.2s;
+  }
+  .dex-item:hover{ transform:translateY(-2px); }
+  .dex-item.locked{ opacity:.34; }
+  .dex-emoji{ font-size:26px; line-height:1.2; }
+  .dex-item.locked .dex-emoji{ filter:grayscale(1); }
+  .dex-name{ font-size:11px; color:#c8d0f0; margin-top:4px; }
+  .dex-stars{ font-size:10px; margin-top:3px; color:#8b93b8; }
+  .dex-item.r5{ border-color:rgba(255,209,102,.5); }
+  .dex-item.r5 .dex-stars{ color:#ffd166; }
+  .dex-item.r4{ border-color:rgba(192,132,252,.4); }
+  .dex-item.r4 .dex-stars{ color:#c084fc; }
+  .dex-item.r3 .dex-stars{ color:#60a5fa; }
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:44px; transform:translateX(-50%);
+    padding:11px 22px; border-radius:999px; font-size:13px; z-index:120;
+    background:rgba(22,28,52,.96); border:1px solid rgba(255,255,255,.16);
+    box-shadow:0 8px 28px rgba(0,0,0,.5);
+    animation:toastIn .25s ease;
+  }
+  @keyframes toastIn{ from{opacity:0; transform:translate(-50%,10px)} to{opacity:1; transform:translate(-50%,0)} }
+
+  @media (max-width:520px){
+    .result-grid{ gap:6px; }
+    .logo{ font-size:15px; }
+    .pill{ padding:6px 11px; font-size:12px; }
+    .banner{ padding:24px 16px; }
+    .banner-title{ font-size:19px; }
+    .preview{ width:54px; height:70px; font-size:25px; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="logo">✦ 星海抽卡</div>
+      <div class="stats">
+        <div class="pill"><span>✨</span><b id="gems">1600</b></div>
+        <div class="pill">5★保底 <b id="pity">90</b></div>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="view-gacha">抽卡</button>
+      <button class="tab" data-tab="view-dex">图鉴 <span id="dexCount">0/12</span></button>
+    </nav>
+
+    <section id="view-gacha" class="view active">
+      <div class="banner">
+        <div class="banner-title">限定卡池 · 星海之约</div>
+        <div class="banner-sub">5★ 0.6% ｜ 90 抽必出 5★ ｜ 10 抽必出 4★</div>
+        <div class="banner-cards">
+          <div class="preview">🌌</div>
+          <div class="preview">🌹</div>
+          <div class="preview">🐉</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="btn1">单抽<small>160 ✨</small></button>
+        <button class="btn primary" id="btn10">十连<small>1600 ✨</small></button>
+      </div>
+
+      <div class="tip">星尘每 30 秒恢复 160，上限 3200 ｜ 已抽 <b id="totalPulls">0</b> 次</div>
+
+      <button id="installBtn" class="install-btn">📲 安装到桌面</button>
+    </section>
+
+    <section id="view-dex" class="view">
+      <div class="dex-head">
+        <span>已收集 <b id="dexProgress">0/12</b></span>
+        <button class="link" id="btnReset">清空存档</button>
+      </div>
+      <div class="dex-grid" id="dexGrid"></div>
+    </section>
+  </div>
+
+  <div class="overlay" id="overlay"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 配置 ================= */
+  const SAVE_KEY   = 'starsea-gacha-v1';
+  const COST       = 160;        // 单抽消耗
+  const MAX_GEMS   = 3200;       // 星尘上限
+  const REGEN_MS   = 30000;      // 恢复间隔(ms)
+  const PITY5_MAX  = 90;         // 5★ 硬保底
+  const PITY4_MAX  = 10;         // 4★ 硬保底
+  const RATE5      = 0.6;        // 5★ 基础概率 %
+  const RATE4      = 5.1;        // 4★ 基础概率 %
+
+  const CARDS = [
+    { id:'s1', name:'星海之主', emoji:'🌌', rarity:5, color:'#7dd3fc' },
+    { id:'s2', name:'极夜蔷薇', emoji:'🌹', rarity:5, color:'#f472b6' },
+    { id:'s3', name:'熔金巨龙', emoji:'🐉', rarity:5, color:'#fb923c' },
+    { id:'a1', name:'月影剑士', emoji:'🗡️', rarity:4, color:'#c084fc' },
+    { id:'a2', name:'霜语法师', emoji:'❄️', rarity:4, color:'#93c5fd' },
+    { id:'a3', name:'雷光游侠', emoji:'⚡', rarity:4, color:'#fde047' },
+    { id:'a4', name:'森之守护', emoji:'🌿', rarity:4, color:'#86efac' },
+    { id:'b1', name:'见习战士', emoji:'⚔️', rarity:3, color:'#94a3b8' },
+    { id:'b2', name:'村庄弓手', emoji:'🏹', rarity:3, color:'#94a3b8' },
+    { id:'b3', name:'流浪商人', emoji:'🎒', rarity:3, color:'#94a3b8' },
+    { id:'b4', name:'草药学徒', emoji:'🌱', rarity:3, color:'#94a3b8' },
+    { id:'b5', name:'铁匠助手', emoji:'🔨', rarity:3, color:'#94a3b8' }
+  ];
+
+  /* ================= 状态 ================= */
+  const state = {
+    gems: 1600,
+    pity5: 0,
+    pity4: 0,
+    total: 0,
+    owned: {},
+    lastRegen: Date.now()
+  };
+  let busy = false;
+
+  const els = {
+    gems:        document.getElementById('gems'),
+    pity:        document.getElementById('pity'),
+    totalPulls:  document.getElementById('totalPulls'),
+    btn1:        document.getElementById('btn1'),
+    btn10:       document.getElementById('btn10'),
+    overlay:     document.getElementById('overlay'),
+    dexGrid:     document.getElementById('dexGrid'),
+    dexProgress: document.getElementById('dexProgress'),
+    dexCount:    document.getElementById('dexCount')
+  };
+
+  /* ================= 存档 ================= */
+  function load() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (typeof d.gems === 'number')      state.gems      = Math.max(0, Math.min(MAX_GEMS, d.gems));
+        if (typeof d.pity5 === 'number')     state.pity5     = d.pity5;
+        if (typeof d.pity4 === 'number')     state.pity4     = d.pity4;
+        if (typeof d.total === 'number')     state.total     = d.total;
+        if (d.owned && typeof d.owned === 'object') state.owned = d.owned;
+        if (typeof d.lastRegen === 'number') state.lastRegen = d.lastRegen;
+      }
+    } catch (e) { console.warn('读取存档失败', e); }
+
+    // 离线期间补回的星尘
+    const now = Date.now();
+    if (state.gems < MAX_GEMS) {
+      const periods = Math.floor((now - (state.lastRegen || now)) / REGEN_MS);
+      if (periods > 0) state.gems = Math.min(MAX_GEMS, state.gems + periods * COST);
+    }
+    state.lastRegen = now;
+  }
+
+  function save() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  /* ================= 核心抽卡逻辑 ================= */
+  function rollOne() {
+    state.total++;
+    state.pity5++;
+    state.pity4++;
+
+    let rarity;
+    if (state.pity5 >= PITY5_MAX) {
+      rarity = 5;                                    // 90 抽硬保底
+    } else if (state.pity4 >= PITY4_MAX) {
+      rarity = 4;                                    // 10 抽保底 4★+
+    } else {
+      const r = Math.random() * 100;
+      if (r < RATE5)                rarity = 5;
+      else if (r < RATE5 + RATE4)   rarity = 4;
+      else                          rarity = 3;
+    }
+
+    if (rarity === 5)      { state.pity5 = 0; state.pity4 = 0; }
+    else if (rarity === 4) { state.pity4 = 0; }
+
+    const pool = CARDS.filter(c => c.rarity === rarity);
+    const card = pool[Math.floor(Math.random() * pool.length)];
+    state.owned[card.id] = (state.owned[card.id] || 0) + 1;
+    return card;
+  }
+
+  async function pull(count) {
+    if (busy) return;
+    const cost = COST * count;
+    if (state.gems < cost) {
+      toast('星尘不足，稍等几秒恢复～');
+      return;
+    }
+
+    busy = true;
+    state.gems -= cost;
+    state.lastRegen = Date.now();
+
+    const results = [];
+    for (let i = 0; i < count; i++) results.push(rollOne());
+
+    save();
+    updateUI();
+
+    await showResults(results);
+
+    updateDex();
+    busy = false;
+    updateUI();
+    save();
+  }
+
+  /* ================= 结果展示 ================= */
+  function showResults(cards) {
+    return new Promise(resolve => {
+      const overlay = els.overlay;
+      overlay.innerHTML = '';
+      overlay.classList.add('show');
+
+      const grid = document.createElement('div');
+      grid.className = 'result-grid' + (cards.length === 1 ? ' single' : '');
+      overlay.appendChild(grid);
+
+      const step  = cards.length === 1 ? 0 : 110;
+      const start = 180;
+
+      cards.forEach((c, i) => {
+        const el = document.createElement('div');
+        el.className = 'card r' + c.rarity;
+        el.style.setProperty('--c', c.color);
+        el.innerHTML =
+          '<div class="card-inner">' +
+            '<div class="stars">' + '★'.repeat(c.rarity) + '</div>' +
+            '<div class="emoji">' + c.emoji + '</div>' +
+            '<div class="name">' + c.name + '</div>' +
+          '</div>';
+        grid.appendChild(el);
+        setTimeout(() => el.classList.add('show'), start + i * step);
+      });
+
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = '点击任意处继续';
+      overlay.appendChild(hint);
+
+      let ready = false;
+      setTimeout(() => { ready = true; }, start + (cards.length - 1) * step + 600);
+
+      overlay.onclick = () => {
+        if (!ready) return;
+        overlay.classList.remove('show');
+        overlay.onclick = null;
+        overlay.innerHTML = '';
+        resolve();
+      };
+    });
+  }
+
+  /* ================= UI 更新 ================= */
+  function updateUI() {
+    els.gems.textContent       = state.gems;
+    els.pity.textContent       = Math.max(0, PITY5_MAX - state.pity5);
+    els.totalPulls.textContent = state.total;
+    els.btn1.disabled  = busy || state.gems < COST;
+    els.btn10.disabled = busy || state.gems < COST * 10;
+  }
+
+  function updateDex() {
+    const ownedCount = CARDS.filter(c => state.owned[c.id]).length;
+    els.dexProgress.textContent = ownedCount + '/' + CARDS.length;
+    els.dexCount.textContent    = ownedCount + '/' + CARDS.length;
+
+    const sorted = CARDS.slice().sort((a, b) => b.rarity - a.rarity);
+    els.dexGrid.innerHTML = sorted.map(c => {
+      const n = state.owned[c.id] || 0;
+      return '<div class="dex-item r' + c.rarity + (n ? '' : ' locked') + '">' +
+               '<div class="dex-emoji">' + (n ? c.emoji : '❔') + '</div>' +
+               '<div class="dex-name">'  + (n ? c.name  : '???')   + '</div>' +
+               '<div class="dex-stars">' + '★'.repeat(c.rarity) + (n > 1 ? ' ×' + n : '') + '</div>' +
+             '</div>';
+    }).join('');
+  }
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 1800);
+  }
+
+  /* ================= 星尘自动恢复 ================= */
+  setInterval(() => {
+    if (state.gems >= MAX_GEMS) { state.lastRegen = Date.now(); return; }
+    const now = Date.now();
+    if (now - state.lastRegen >= REGEN_MS) {
+      state.gems = Math.min(MAX_GEMS, state.gems + COST);
+      state.lastRegen = now;
+      save();
+      updateUI();
+    }
+  }, 1000);
+
+  /* ================= 事件绑定 ================= */
+  els.btn1.onclick  = () => pull(1);
+  els.btn10.onclick = () => pull(10);
+
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById(tab.dataset.tab).classList.add('active');
+    };
+  });
+
+  document.getElementById('btnReset').onclick = () => {
+    if (confirm('确定要清空所有记录吗？此操作不可恢复。')) {
+      localStorage.removeItem(SAVE_KEY);
+      location.reload();
+    }
+  };
+
+  /* ================= PWA：注册 Service Worker ================= */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  /* ================= PWA：安装到桌面 ================= */
+  let deferredPrompt = null;
+  const installBtn = document.getElementById('installBtn');
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.body.classList.add('can-install');
+  });
+
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.body.classList.remove('can-install');
+    });
+  }
+
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    document.body.classList.remove('can-install');
+  });
+
+  /* ================= 启动 ================= */
+  load();
+  updateUI();
+  updateDex();
+})();
+</script>
+</body>
+</html>
