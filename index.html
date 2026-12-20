@@ -52,9 +52,6 @@
     white-space:nowrap;
   }
   .pill b{ color:var(--gold); }
-  .pill.clickable{ cursor:pointer; transition:.2s; }
-  .pill.clickable:hover{ border-color:var(--gold); background:rgba(255,209,102,.08); }
-  .pill .plus{ color:#ffd166; font-weight:800; margin-left:2px; }
 
   /* ---------- Tab ---------- */
   .tabs{
@@ -138,52 +135,6 @@
   .install-btn:hover{ background:rgba(255,209,102,.15); }
   body.can-install .install-btn{ display:block; }
 
-  /* ---------- 商城 ---------- */
-  .shop-head{
-    display:flex; justify-content:space-between; align-items:center; gap:12px;
-    padding:18px; border-radius:18px; margin-bottom:14px;
-    border:1px solid rgba(255,209,102,.25);
-    background:
-      radial-gradient(320px 160px at 85% 10%, rgba(255,209,102,.18), transparent 70%),
-      linear-gradient(160deg,#1c2140,#0d1224);
-  }
-  .shop-title{ font-size:17px; font-weight:800; color:#ffd166; }
-  .shop-sub{ font-size:12px; color:#9aa3c7; margin-top:5px; }
-  .shop-balance{
-    font-size:14px; white-space:nowrap; padding:8px 13px; border-radius:999px;
-    background:rgba(255,209,102,.12); border:1px solid rgba(255,209,102,.35);
-    color:#ffd166; font-weight:700;
-  }
-  .shop-grid{
-    display:grid; grid-template-columns:repeat(2,1fr); gap:12px;
-  }
-  .shop-item{
-    position:relative; overflow:hidden; text-align:left; cursor:pointer;
-    padding:16px 14px; border-radius:16px; font-family:inherit;
-    color:#e8ecff; border:1px solid rgba(255,255,255,.11);
-    background:linear-gradient(165deg,#1f2748,#0e1326);
-    transition:transform .15s, border-color .2s, box-shadow .2s;
-  }
-  .shop-item:hover{
-    transform:translateY(-2px);
-    border-color:rgba(255,209,102,.65);
-    box-shadow:0 8px 22px rgba(0,0,0,.35);
-  }
-  .shop-item:active{ transform:scale(.97); }
-  .shop-item-top{ display:flex; justify-content:space-between; align-items:center; }
-  .shop-emoji{ font-size:24px; filter:drop-shadow(0 0 10px rgba(255,209,102,.55)); }
-  .shop-badge{
-    font-size:11px; padding:3px 8px; border-radius:999px;
-    color:#2b1c00; font-weight:800;
-    background:linear-gradient(90deg,#ffe08a,#ffb84d);
-  }
-  .shop-name{ margin-top:10px; font-size:14px; font-weight:700; }
-  .shop-amount{ margin-top:5px; font-size:13px; color:#ffd166; }
-  .shop-price{
-    margin-top:12px; padding:8px 0 0; border-top:1px solid rgba(255,255,255,.08);
-    font-size:15px; font-weight:800; color:#fff;
-  }
-
   /* ---------- 抽卡结果层 ---------- */
   .overlay{
     position:fixed; inset:0; z-index:60; display:none;
@@ -259,21 +210,32 @@
   }
   @keyframes blink{ 0%,100%{opacity:.45} 50%{opacity:1} }
 
-  /* ---------- 图鉴 ---------- */
+  /* ---------- 图鉴 / 卖卡 ---------- */
   .dex-head{
-    display:flex; justify-content:space-between; align-items:center;
-    margin-bottom:12px; font-size:13px; color:#9aa3c7;
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    margin-bottom:10px; font-size:13px; color:#9aa3c7;
   }
   .dex-head b{ color:var(--gold); }
+  .dex-head-actions{ display:flex; align-items:center; gap:12px; }
   .link{
     background:none; border:0; color:#7d86ab; font-size:12px;
-    cursor:pointer; text-decoration:underline; font-family:inherit;
+    cursor:pointer; text-decoration:underline; font-family:inherit; padding:0;
   }
   .link:hover{ color:#ff8a8a; }
+  .link.gold-link{ color:#ffd166; text-decoration:none; font-weight:700; }
+  .link.gold-link:hover{ color:#ffe3a0; }
 
-  .dex-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:10px; }
+  .dex-price-tip{
+    margin-bottom:12px; padding:9px 12px; border-radius:10px;
+    font-size:12px; color:#9aa3c7; text-align:center;
+    background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07);
+  }
+  .dex-price-tip b{ color:#ffd166; }
+
+  .dex-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:10px; }
   .dex-item{
-    padding:12px 6px; border-radius:14px; text-align:center;
+    padding:12px 8px 10px; border-radius:14px; text-align:center;
+    display:flex; flex-direction:column; align-items:center;
     background:linear-gradient(165deg,#1b2242,#0e1326);
     border:1px solid rgba(255,255,255,.09);
     transition:.2s;
@@ -289,6 +251,16 @@
   .dex-item.r4{ border-color:rgba(192,132,252,.4); }
   .dex-item.r4 .dex-stars{ color:#c084fc; }
   .dex-item.r3 .dex-stars{ color:#60a5fa; }
+
+  .dex-sell{
+    margin-top:8px; width:100%; padding:5px 0; border-radius:8px;
+    border:1px solid rgba(255,209,102,.4);
+    background:rgba(255,209,102,.1); color:#ffd166;
+    font-size:10px; font-weight:700; font-family:inherit; cursor:pointer;
+    transition:.15s;
+  }
+  .dex-sell:hover{ background:rgba(255,209,102,.22); border-color:#ffd166; }
+  .dex-sell:active{ transform:scale(.96); }
 
   /* ---------- Toast ---------- */
   .toast{
@@ -307,8 +279,6 @@
     .banner{ padding:24px 16px; }
     .banner-title{ font-size:19px; }
     .preview{ width:54px; height:70px; font-size:25px; }
-    .shop-grid{ gap:8px; }
-    .shop-item{ padding:13px 11px; }
   }
 </style>
 </head>
@@ -317,9 +287,7 @@
     <header class="topbar">
       <div class="logo">✦ 星海抽卡</div>
       <div class="stats">
-        <div class="pill clickable" id="gemPill" title="点击充值">
-          <span>✨</span><b id="gems">1600</b><span class="plus">＋</span>
-        </div>
+        <div class="pill"><span>✨</span><b id="gems">1600</b></div>
         <div class="pill">5★保底 <b id="pity">90</b></div>
       </div>
     </header>
@@ -327,7 +295,6 @@
     <nav class="tabs">
       <button class="tab active" data-tab="view-gacha">抽卡</button>
       <button class="tab" data-tab="view-dex">图鉴 <span id="dexCount">0/12</span></button>
-      <button class="tab" data-tab="view-shop">商城</button>
     </nav>
 
     <section id="view-gacha" class="view active">
@@ -346,7 +313,7 @@
         <button class="btn primary" id="btn10">十连<small>1600 ✨</small></button>
       </div>
 
-      <div class="tip">星尘每 30 秒恢复 160，自然恢复上限 3200 ｜ 已抽 <b id="totalPulls">0</b> 次</div>
+      <div class="tip">星尘每 30 秒恢复 160，上限 3200 ｜ 已抽 <b id="totalPulls">0</b> 次</div>
 
       <button id="installBtn" class="install-btn">📲 安装到桌面</button>
     </section>
@@ -354,21 +321,17 @@
     <section id="view-dex" class="view">
       <div class="dex-head">
         <span>已收集 <b id="dexProgress">0/12</b></span>
-        <button class="link" id="btnReset">清空存档</button>
-      </div>
-      <div class="dex-grid" id="dexGrid"></div>
-    </section>
-
-    <section id="view-shop" class="view">
-      <div class="shop-head">
-        <div>
-          <div class="shop-title">星尘补给站</div>
-          <div class="shop-sub">充值立即到账，可突破自然恢复上限</div>
+        <div class="dex-head-actions">
+          <button class="link gold-link" id="btnSellDup">卖重复卡</button>
+          <button class="link" id="btnReset">清空存档</button>
         </div>
-        <div class="shop-balance">✨ <b id="shopGems">1600</b></div>
       </div>
-      <div class="shop-grid" id="shopGrid"></div>
-      <div class="tip">演示版为模拟充值，不会产生真实扣费</div>
+
+      <div class="dex-price-tip">
+        出售价格：3★ <b>40✨</b> ｜ 4★ <b>160✨</b> ｜ 5★ <b>800✨</b>
+      </div>
+
+      <div class="dex-grid" id="dexGrid"></div>
     </section>
   </div>
 
@@ -388,6 +351,8 @@
   const RATE5      = 0.6;        // 5★ 基础概率 %
   const RATE4      = 5.1;        // 4★ 基础概率 %
 
+  const SELL_PRICE = { 3: 40, 4: 160, 5: 800 };
+
   const CARDS = [
     { id:'s1', name:'星海之主', emoji:'🌌', rarity:5, color:'#7dd3fc' },
     { id:'s2', name:'极夜蔷薇', emoji:'🌹', rarity:5, color:'#f472b6' },
@@ -401,16 +366,6 @@
     { id:'b3', name:'流浪商人', emoji:'🎒', rarity:3, color:'#94a3b8' },
     { id:'b4', name:'草药学徒', emoji:'🌱', rarity:3, color:'#94a3b8' },
     { id:'b5', name:'铁匠助手', emoji:'🔨', rarity:3, color:'#94a3b8' }
-  ];
-
-  /* ================= 商城配置（模拟充值） ================= */
-  const SHOP_ITEMS = [
-    { id:'p1', name:'小袋星尘', gems:60,   bonus:0,    price:6,   badge:'' },
-    { id:'p2', name:'中袋星尘', gems:300,  bonus:0,    price:30,  badge:'' },
-    { id:'p3', name:'大袋星尘', gems:680,  bonus:68,   price:68,  badge:'加赠 68' },
-    { id:'p4', name:'豪华星尘', gems:1280, bonus:256,  price:128, badge:'加赠 256' },
-    { id:'p5', name:'璀璨星尘', gems:3280, bonus:820,  price:328, badge:'加赠 820' },
-    { id:'p6', name:'至尊星尘', gems:6480, bonus:1944, price:648, badge:'加赠 1944' }
   ];
 
   /* ================= 状态 ================= */
@@ -434,9 +389,7 @@
     dexGrid:     document.getElementById('dexGrid'),
     dexProgress: document.getElementById('dexProgress'),
     dexCount:    document.getElementById('dexCount'),
-    gemPill:     document.getElementById('gemPill'),
-    shopGrid:    document.getElementById('shopGrid'),
-    shopGems:    document.getElementById('shopGems')
+    btnSellDup:  document.getElementById('btnSellDup')
   };
 
   /* ================= 存档 ================= */
@@ -454,7 +407,7 @@
       }
     } catch (e) { console.warn('读取存档失败', e); }
 
-    // 离线期间补回的星尘（不超过自然恢复上限）
+    // 离线期间补回的星尘
     const now = Date.now();
     if (state.gems < MAX_REGEN) {
       const periods = Math.floor((now - (state.lastRegen || now)) / REGEN_MS);
@@ -498,7 +451,7 @@
     if (busy) return;
     const cost = COST * count;
     if (state.gems < cost) {
-      toast('星尘不足，去商城补一点吧～');
+      toast('星尘不足，稍等恢复或去图鉴卖卡～');
       return;
     }
 
@@ -520,38 +473,55 @@
     save();
   }
 
-  /* ================= 商城 ================= */
-  function renderShop() {
-    els.shopGems.textContent = state.gems;
-    els.shopGrid.innerHTML = SHOP_ITEMS.map(item => {
-      const total = item.gems + item.bonus;
-      return '<button class="shop-item" data-id="' + item.id + '">' +
-        '<div class="shop-item-top">' +
-          '<div class="shop-emoji">✨</div>' +
-          (item.badge ? '<div class="shop-badge">' + item.badge + '</div>' : '') +
-        '</div>' +
-        '<div class="shop-name">' + item.name + '</div>' +
-        '<div class="shop-amount">' + item.gems + (item.bonus ? ' + ' + item.bonus : '') + ' 星尘</div>' +
-        '<div class="shop-price">¥ ' + item.price + '</div>' +
-      '</button>';
-    }).join('');
+  /* ================= 卖卡逻辑 ================= */
+  function sellOne(id) {
+    const card = CARDS.find(c => c.id === id);
+    if (!card) return;
+    const n = state.owned[id] || 0;
+    if (n <= 0) return;
 
-    els.shopGrid.querySelectorAll('.shop-item').forEach(btn => {
-      btn.onclick = () => buyItem(btn.dataset.id);
-    });
-  }
+    const gain = SELL_PRICE[card.rarity];
 
-  function buyItem(id) {
-    const item = SHOP_ITEMS.find(i => i.id === id);
-    if (!item) return;
-    const total = item.gems + item.bonus;
-    if (!confirm('模拟充值\n\n' + item.name + '\n支付 ¥' + item.price + '，获得 ' + total + ' ✨？')) return;
+    if (n === 1) {
+      if (!confirm(`确定卖掉【${card.name}】的最后一张吗？\n出售后图鉴会重新锁定，获得 ${gain} ✨`)) return;
+    }
 
-    state.gems += total;
-    state.lastRegen = Date.now();
+    state.owned[id] = n - 1;
+    if (state.owned[id] <= 0) delete state.owned[id];
+
+    state.gems += gain;
     save();
     updateUI();
-    toast('充值成功 +' + total + ' ✨');
+    updateDex();
+    toast(`已出售【${card.name}】×1，获得 +${gain} ✨`);
+  }
+
+  function sellAllDuplicates() {
+    let totalCount = 0;
+    let totalGain = 0;
+
+    CARDS.forEach(c => {
+      const n = state.owned[c.id] || 0;
+      if (n > 1) {
+        const dup = n - 1;
+        totalCount += dup;
+        totalGain += dup * SELL_PRICE[c.rarity];
+        state.owned[c.id] = 1;
+      }
+    });
+
+    if (totalCount === 0) {
+      toast('没有重复卡可以出售');
+      return;
+    }
+
+    if (!confirm(`确定一键出售所有重复卡（共 ${totalCount} 张，每种保留 1 张）吗？\n可获得 ${totalGain} ✨`)) return;
+
+    state.gems += totalGain;
+    save();
+    updateUI();
+    updateDex();
+    toast(`已出售重复卡 ${totalCount} 张，获得 +${totalGain} ✨`);
   }
 
   /* ================= 结果展示 ================= */
@@ -605,7 +575,6 @@
     els.gems.textContent       = state.gems;
     els.pity.textContent       = Math.max(0, PITY5_MAX - state.pity5);
     els.totalPulls.textContent = state.total;
-    els.shopGems.textContent   = state.gems;
     els.btn1.disabled  = busy || state.gems < COST;
     els.btn10.disabled = busy || state.gems < COST * 10;
   }
@@ -618,12 +587,25 @@
     const sorted = CARDS.slice().sort((a, b) => b.rarity - a.rarity);
     els.dexGrid.innerHTML = sorted.map(c => {
       const n = state.owned[c.id] || 0;
+      const price = SELL_PRICE[c.rarity];
+      const sellBtn = n > 0
+        ? '<button class="dex-sell" data-id="' + c.id + '">卖1张 +' + price + '✨</button>'
+        : '';
+
       return '<div class="dex-item r' + c.rarity + (n ? '' : ' locked') + '">' +
                '<div class="dex-emoji">' + (n ? c.emoji : '❔') + '</div>' +
                '<div class="dex-name">'  + (n ? c.name  : '???')   + '</div>' +
                '<div class="dex-stars">' + '★'.repeat(c.rarity) + (n > 1 ? ' ×' + n : '') + '</div>' +
+               sellBtn +
              '</div>';
     }).join('');
+
+    els.dexGrid.querySelectorAll('.dex-sell').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        sellOne(btn.dataset.id);
+      };
+    });
   }
 
   function toast(msg) {
@@ -649,6 +631,7 @@
   /* ================= 事件绑定 ================= */
   els.btn1.onclick  = () => pull(1);
   els.btn10.onclick = () => pull(10);
+  els.btnSellDup.onclick = sellAllDuplicates;
 
   document.querySelectorAll('.tab').forEach(tab => {
     tab.onclick = () => {
@@ -656,18 +639,8 @@
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
       tab.classList.add('active');
       document.getElementById(tab.dataset.tab).classList.add('active');
-      if (tab.dataset.tab === 'view-shop') renderShop();
     };
   });
-
-  // 点顶部星尘直接进商城
-  els.gemPill.onclick = () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    document.querySelector('.tab[data-tab="view-shop"]').classList.add('active');
-    document.getElementById('view-shop').classList.add('active');
-    renderShop();
-  };
 
   document.getElementById('btnReset').onclick = () => {
     if (confirm('确定要清空所有记录吗？此操作不可恢复。')) {
@@ -712,7 +685,6 @@
   load();
   updateUI();
   updateDex();
-  renderShop();
 })();
 </script>
 </body>
